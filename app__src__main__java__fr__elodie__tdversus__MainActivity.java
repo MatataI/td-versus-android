@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         // met le jeu en pause quand on quitte l'application
-        web.evaluateJavascript("try{if(typeof G!=="undefined"&&!G.over&&!menuOpen){toggleMenu()}}catch(e){}", null);
+        web.evaluateJavascript("try{if(typeof G!=='undefined'&&!G.over&&!menuOpen){toggleMenu()}}catch(e){}", null);
         web.onPause();
     }
 

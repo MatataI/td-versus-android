@@ -25,8 +25,6 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
@@ -45,8 +43,4 @@ jobs:
       - name: Publier une release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: TD Versus build ${{ github.run_number }}
-          body: APK à installer sur Android.
-          files: TD-Versus-*.apk
-          make_latest: true
+          tag_name: bui

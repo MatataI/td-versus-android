@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script>window.TD_APP=true</script>
+<title>TD Versus Proto</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Plateau de jeu sombre, HUD en bandeau, panneau latéral (adversaire, tour, augments, journal) */
+:root{
+  --bg:#14171c; --panel:#1d2229; --panel2:#262c35; --line:#343c47; --fg:#e8ecf1; --muted:#9aa5b3;
+  --gold:#f2c14e; --accent:#58c4dc; --danger:#e5534b; --ok:#57c27a; --opp:#e0884f;
+  --common:#8d97a5; --rare:#4d8ff0; --epic:#a56df0; --legend:#f0993b;
+  --display:"Chakra Petch",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--bg);color:var(--fg);font-family:var(--body);margin:0}
+body{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+h1{font-family:var(--display);font-size:18px;margin:0;letter-spacing:.04em}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.hud{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px}
+.stat{display:flex;gap:6px;align-items:baseline;font-variant-numeric:tabular-nums}
+.stat b{font-family:var(--display);font-size:18px}
+.stat span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.gold b{color:var(--gold)} .heart b{color:var(--danger)} .opp b{color:var(--opp)}
+.spacer{flex:1}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px}
+.btn:hover{border-color:var(--accent)}
+.btn.on{background:var(--accent);color:#0c1a20;border-color:var(--accent)}
+.btn.go{background:var(--ok);color:#0b1a10;border-color:var(--ok);font-weight:600}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.time{display:flex;gap:4px}
+.layout{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.board{flex:1 1 560px;min-width:0;max-width:720px}
+canvas{width:100%;height:auto;display:block;border-radius:8px;background:#0f1216;touch-action:none}
+.banner{background:#3a2a1c;border:1px solid var(--opp);color:#ffd9bd;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:13px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.buildbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px 6px 6px;min-width:112px;text-align:left;display:flex;gap:8px;align-items:center}
+.card canvas{width:36px;height:36px;flex:none;background:none;border-radius:6px}
+.card .n{font-weight:600;font-size:13px} .card .c{color:var(--gold);font-size:12px;font-variant-numeric:tabular-nums}
+.card .k{color:var(--muted);font-size:11px}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.card.poor .c{color:var(--danger)}
+.side{flex:1 1 280px;max-width:360px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.box h2{font-family:var(--display);font-size:15px;margin:0 0 8px}
+.oppbox{border-color:#5a3d28}
+.oppbox canvas{cursor:pointer;margin:0 auto 8px}
+.oppstats{display:flex;gap:12px;font-size:13px;font-variant-numeric:tabular-nums;margin-bottom:8px;flex-wrap:wrap}
+.oppstats b{font-family:var(--display)}
+.sendlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.muted{color:var(--muted);font-size:12px}
+.statsgrid{display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+.statsgrid .bonus{color:var(--ok)}
+.tiers{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.tier{display:grid;grid-template-columns:28px 1fr 1fr;gap:6px;align-items:stretch}
+.tier .lbl{font-family:var(--display);color:var(--muted);display:flex;align-items:center;justify-content:center}
+.opt{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px;text-align:left;font-size:12px;min-width:0}
+.opt b{display:block;font-size:12px}
+.opt .cost{color:var(--gold)}
+.opt.chosen{border-color:var(--ok);background:#1f3326}
+.opt.notchosen{opacity:.35}
+.opt.locked{opacity:.5}
+.opt.avail:hover{border-color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.augs{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 8px}
+.log{font-size:12px;color:var(--muted);max-height:120px;overflow:auto}
+.overlay{position:fixed;inset:0;background:rgba(5,8,12,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:760px;width:100%}
+.modal h2{font-family:var(--display);margin:0 0 12px;text-align:center}
+.offer{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.aug{flex:1 1 190px;max-width:220px;min-height:190px;background:var(--panel2);border:2px solid var(--common);border-radius:10px;padding:12px;text-align:left;display:flex;flex-direction:column;gap:8px}
+.aug .rar{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.aug .t{font-family:var(--display);font-size:16px}
+.aug .d{font-size:13px;color:var(--muted)}
+.aug:hover{transform:translateY(-2px)}
+.center{text-align:center}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+@media (prefers-reduced-motion:reduce){.aug:hover{transform:none}}
+/* ===== Mode application mobile (paysage) : construction à gauche, plateau, onglets à droite ===== */
+.tabs{display:none}
+html.app,body.app{height:100%;overflow:hidden}
+body.app{display:flex;flex-direction:column;padding:max(4px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));user-select:none;-webkit-user-select:none}
+body.app .hud{flex:none;gap:4px 10px;margin-bottom:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+body.app .hud h1,body.app #bReset,body.app #hTraitL,body.app #hPhaseL{display:none}
+body.app .stat{gap:3px;flex:none}
+body.app .stat b{font-size:13px} body.app .stat span{font-size:9px}
+body.app .btn{padding:5px 9px;font-size:12px}
+body.app .layout{flex:1;min-height:0;flex-wrap:nowrap;gap:8px;align-items:stretch}
+body.app .board{flex:none;display:flex;flex-direction:row-reverse;gap:6px;max-width:none;align-items:flex-start;min-height:0}
+body.app .buildbar{display:flex;flex-direction:column;flex-wrap:nowrap;margin:0;gap:4px;width:66px;height:100%;overflow:auto}
+body.app .buildbar .card{min-width:0;flex-direction:column;padding:3px 2px;gap:1px;text-align:center;align-items:center;flex:1 1 0}
+body.app .buildbar .card canvas{width:26px;height:26px}
+body.app .card .n{font-size:10px} body.app .card .k{display:none} body.app .card .c{font-size:10px}
+body.app .help{display:none}
+body.app .side{flex:1;min-width:0;max-width:none;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:6px;min-height:0}
+body.app .col{display:contents}
+body.app .tabs{display:flex;grid-column:1/-1;gap:4px}
+body.app .tabs .btn{flex:1}
+body.app .side .box{display:none;min-height:0;overflow:auto;padding:8px}
+body.app .side[data-cur="attack"] #oppBox,body.app .side[data-cur="attack"] #sendBox{display:block}
+body.app .side[data-cur="tower"] #panel{display:block;grid-column:1/-1}
+body.app .side[data-cur="info"] #augBox{display:block;max-width:240px}
+body.app .side[data-cur="info"] #logBox{display:flex;flex-direction:column}
+body.app #logBox{max-height:none} body.app #logBox .log{max-height:none;flex:1}
+body.app .box h2{font-size:13px;margin-bottom:4px}
+body.app #oppStyle,body.app #sendBox>p.muted:last-child{display:none}
+body.app .oppstats{font-size:11px;gap:8px;margin-bottom:4px}
+body.app .oppbox canvas{margin:0 auto 4px}
+body.app .opt{font-size:11px;padding:4px}
+body.app #sendBox .row .btn{padding:4px 7px;font-size:11px}
+body.app .modal{padding:10px} body.app .modal h2{margin-bottom:8px}
+body.app .offer{flex-wrap:nowrap;gap:8px} body.app .aug{flex:1 1 0;max-width:none;min-height:0;padding:8px;gap:4px}
+body.app .aug .t{font-size:14px} body.app .aug .d{font-size:12px}
+body.app .banner{font-size:11px;padding:4px 8px}
+body.app #oppBox{width:min-content}
+body.app #oppBox .btn{font-size:11px;padding:4px 8px;white-space:nowrap}
+body.app .sendlist{grid-template-columns:minmax(0,1fr);gap:4px}
+body.app #sendBox .row{margin-top:4px;gap:4px}
+button{touch-action:manipulation}
+.col{display:contents}
+.board{position:relative}
+.banner{position:absolute;top:8px;left:8px;right:8px;z-index:2;margin:0}
+/* Ordinateur : tout tient dans l'écran, plateau à gauche, deux colonnes de panneaux à droite */
+@media (min-width:1000px){
+  html,body{height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column;padding-block:8px;box-sizing:border-box}
+  .hud{flex:none;margin-bottom:8px;gap:6px 14px}
+  .stat b{font-size:16px}
+  .layout{flex:1;min-height:0;flex-wrap:nowrap;align-items:stretch;gap:12px}
+  .board{flex:none;max-width:none;display:flex;flex-direction:column;min-height:0}
+  .buildbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:8px}
+  .card{min-width:0;padding:5px 6px 5px 5px;gap:6px}
+  .card canvas{width:30px;height:30px}
+  .help{font-size:11px;margin:6px 0 0}
+  .side{flex:1;max-width:none;min-width:0;flex-direction:row;gap:10px;min-height:0}
+  .col{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0;overflow:auto;min-height:0}
+  .box{padding:10px}
+  #logBox{flex:0 1 auto;min-height:110px;max-height:240px;display:flex;flex-direction:column}
+  #logBox .log{max-height:none;flex:1;min-height:0}
+  .oppbox canvas{max-width:100%}
+  .layout{justify-content:center}
+  .side{flex:1 1 auto}
+  .colB{flex:1 1 0;min-width:320px}
+  .colA{flex:0 0 300px}
+  .buildbar.narrow{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #sendBox .btn{padding:5px 9px;font-size:13px}
+  .box h2{margin-bottom:6px}
+}
+@media (min-width:1000px) and (max-width:1500px){.hud h1{display:none}}
+@media (min-width:1000px) and (max-height:820px){.help{display:none}}
+@media (min-width:1000px) and (max-height:900px){#sendBox > p.muted:last-child,#oppStyle{display:none}}
+.modal{max-height:92vh;overflow:auto}
+.touchonly{display:none}
+@media (max-width:760px){
+  .hud{gap:6px 12px}
+  .hud h1{display:none}
+  .stat b{font-size:15px} .stat span{font-size:10px}
+  .btn{padding:6px 10px}
+  .side{max-width:none;flex-basis:100%}
+  #panel{order:-1}
+  .buildbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .card{min-width:0;padding:5px 6px 5px 5px;gap:6px}
+  .card canvas{width:28px;height:28px}
+  .card .k{display:none}
+  .aug{min-height:0;max-width:none;flex-basis:100%}
+  .oppbox canvas{max-width:320px;margin-inline:auto}
+  .tier{grid-template-columns:22px 1fr 1fr}
+}
+@media (hover:none),(pointer:coarse){.keyhint{display:none}.touchonly{display:inline}}
+</style>
+</head>
+<body>
+
+
+<div class="hud">
+  <h1>TD VERSUS · PROTO</h1>
+  <div class="stat gold"><span>Or</span><b id="hGold">0</b></div>
+  <div class="stat heart"><span>Cœur</span><b id="hHeart">50</b></div>
+  <div class="stat opp" id="hOppWrap"><span>Cœur IA</span><b id="hOpp">50</b></div>
+  <div class="stat"><span>Vague</span><b id="hWave">0</b></div>
+  <div class="stat"><span>Temps</span><b id="hTime">0:00</b></div>
+  <div class="stat" id="hIncWrap" hidden><span>Renforts entrants</span><b id="hInc" style="color:var(--danger)">0</b></div>
+  <div class="stat" id="hTraitWrap"><span id="hTraitL">Trait</span><b id="hTrait" style="font-size:14px;color:var(--accent)"></b></div>
+  <div class="stat"><span id="hPhaseL">Prochaine vague</span><b id="hTimer">-</b></div>
+  <button class="btn go" id="bGo">GO</button>
+  <div class="spacer"></div>
+  <div class="time" role="group" aria-label="Vitesse">
+    <button class="btn" id="tPause" title="Pause (Espace)">❚❚</button>
+    <button class="btn on" id="tPlay" title="Vitesse normale">▶</button>
+    <button class="btn" id="tFast" title="Vitesse ×2">×2</button>
+    <button class="btn" id="tFast3" title="Vitesse ×3">×3</button>
+  </div>
+  <button class="btn" id="bReset" title="Tout remettre à zéro">↺ Réinitialiser</button>
+  <button class="btn" id="bMenu" title="Menu (Échap)">Menu</button>
+</div>
+
+<div class="layout">
+  <div class="board">
+    <div class="banner" id="viewBanner" hidden><span>Tu regardes le plateau de l'IA (lecture seule)</span><button class="btn" id="bBack">Revenir chez moi</button></div>
+    <canvas id="cv" width="720" height="720"></canvas>
+    <div class="buildbar" id="buildbar"></div>
+    <p class="muted help"><span class="touchonly">Touche une case pour voir l'aperçu, touche-la à nouveau pour construire. Glisse le doigt pour tracer des murs. Touche une tour ou un mur pour ses infos.</span><span class="keyhint">Clic : poser. Glisser : murs en ligne. <kbd>Échap</kbd> : annuler. Clic droit : vendre une tour ou un mur (ou annuler la construction en cours). <kbd>1</kbd>-<kbd>6</kbd> : construction. Zones : <span style="color:#8fa35a">marais</span> ralentit, <span style="color:#8fcbe6">glace</span> accélère, <span style="color:#e0703f">magma</span> brûle. <kbd>Suppr</kbd> : vendre la sélection. <kbd>Tab</kbd> : voir le plateau adverse.</span></p>
+  </div>
+  <div class="side" data-cur="attack">
+   <div class="tabs" id="tabs"><button class="btn on" data-tab="attack">Attaque</button><button class="btn" data-tab="tower">Tour</button><button class="btn" data-tab="info">Infos</button></div>
+   <div class="col colB">
+    <div class="box oppbox" id="oppBox">
+      <h2 id="oppTitle">Plateau de l'IA</h2>
+      <p class="muted" id="oppStyle"></p>
+      <canvas id="mini" width="300" height="300" title="Cliquer pour agrandir"></canvas>
+      <div class="oppstats" id="oppStats"></div>
+      <div class="row" style="margin-top:0"><button class="btn" id="bView">Voir en grand (Tab)</button></div>
+    </div>
+    <div class="box oppbox" id="sendBox">
+      <h2>Attaquer l'adversaire</h2>
+      <div class="oppstats"><span>Énergie <b id="hEnergy" style="color:var(--accent)">0</b>/100</span><span>Revenu <b id="hIncome" style="color:var(--gold)">+0</b>/vague</span></div>
+      <div class="sendlist" id="sendList"></div>
+      <p class="muted" id="sentInfo"></p>
+      <div class="row" style="margin-top:6px">
+        <button class="btn" id="bScout" title="Pose un œil permanent chez l'adversaire (rayon 2,5)">Éclaireur 30 ⚡</button>
+        <button class="btn" id="bStun" title="Désactive ses tours dans la zone pendant 6 s">Paralysie 70 ⚡</button>
+        <button class="btn" id="bHaste" title="Ses troupes vont 50 % plus vite dans la zone pendant 10 s">Célérité 40 ⚡</button>
+      </div>
+      <p class="muted">Entre les vagues seulement. Chaque envoi augmente ton revenu (plafond 1000) mais rend ce type plus cher ; le prix redescend à chaque vague.</p>
+    </div>
+   </div>
+   <div class="col colA">
+    <div class="box" id="panel"></div>
+    <div class="box" id="augBox"><h2>Augments actifs</h2><div class="augs" id="augList"></div></div>
+    <div class="box" id="logBox"><h2>Journal</h2><div class="log" id="log"></div></div>
+   </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovAug" hidden><div class="modal"><h2>Choisis un augment</h2><div class="offer" id="offer"></div></div></div>
+<div class="overlay" id="ovMenu" hidden><div class="modal center"><h2 id="menuTitle">Pause</h2><p class="muted" id="menuText"></p>
+  <div class="row" style="justify-content:center"><button class="btn" id="mResume">Reprendre</button><button class="btn" id="mRestart">Recommencer</button></div>
+  <div class="row" style="justify-content:center"><label class="muted" for="optOpp">Adversaire</label>
+    <select id="optOpp"><option value="none">Aucun (solo)</option><option value="easy">IA facile</option><option value="normal" selected>IA moyenne</option><option value="hard">IA difficile</option></select>
+    <label class="muted" for="optStyle">Style</label>
+    <select id="optStyle"><option value="random" selected>Au hasard</option><option value="maze">Labyrinthe</option><option value="artillery">Artilleur</option><option value="frost">Givre et laser</option><option value="archers">Pluie de flèches</option><option value="balanced">Équilibré</option></select></div>
+  <div class="row" style="justify-content:center"><label class="muted"><input type="checkbox" id="optBacktrack" checked> Le chemin peut revenir sur lui-même</label></div>
+  <div style="text-align:left;max-width:440px;margin:12px auto 0;display:flex;flex-direction:column;gap:4px">
+    <b style="font-size:13px">Règles à tester</b>
+    <label class="muted"><input type="checkbox" id="rTraits" checked> Traits de vague annoncés (rapides, blindés, essaim…)</label>
+    <label class="muted"><input type="checkbox" id="rInterest" checked> Intérêts : +5 % de l'or gardé en fin de vague (max 200)</label>
+    <label class="muted"><input type="checkbox" id="rWalls" checked> Murs de plus en plus chers (+0,25 or par mur déjà posé)</label>
+    <label class="muted"><input type="checkbox" id="rFog" checked> Brouillard de guerre (bande du bas visible, seuls les murs et le Phare révèlent, éclaireur chez l'adversaire)</label>
+    <label class="muted"><input type="checkbox" id="rTerrain" checked> Zones de terrain (marais, glace, magma)</label>
+  </div>
+  <p class="muted">Changer d'adversaire ou de style relance une partie. Au hasard, le style de l'IA reste caché jusqu'à la fin.</p>
+</div></div>
+
+<script>
+"use strict";
+// ================= CONFIG (tout se règle ici) =================
+const CFG={
+  cols:17, rows:17, startGold:1200, killGold:12, hpScale:9, heartHP:50, timeBetweenWaves:45,
+  waveBonusBase:800, waveBonusPerWave:80, rewardGrowth:0, sellRefund:0.5,
+  minRoute:23, maxRoute:28, rocks:5,
+  endless:{budgetBase:1,budgetPerWave:1.1,budgetQuad:0.3,groupsDivider:4,maxGroups:8,groupDelay:2,
+    healthGrowth:1.065,lateStart:8,lateGrowth:1.12,maxGroupSpawnTime:6,
+    earlyHealth:[0.5,0.6,0.75,0.9],earlySpawn:[1.6,1.4,1.25,1.1],introHealth:[0.6,0.8]},
+  frost:{maxStacks:4,markLife:4,immunity:3},
+  interestRate:.05, interestCap:200, wallStep:0.25,
+  fogBand:5, wardRadius:2.5,
+  energyMax:100, energyRegen:4, stunRadius:2, stunTime:6, hasteRadius:2, hasteTime:10, hasteMult:1.5,
+  incomeCap:1000, sendHeat:.15, heatDecay:.5,
+  bossEvery:5, bossPrep:60, bossHp:6, waveOverlap:25,
+  overtimeStart:540,  // en secondes de COMBAT (les mi-temps ne comptent pas)
+  overtimeGrowth:1.6,
+  terrain:{marsh:.55,ice:1.45,magma:.05},
+};
+const ENEMIES=[
+  {id:"beholder",name:"Standard",hp:40,speed:1.7,cost:1,unlock:1,delay:0.8,reward:5,armor:0,color:"#c86bd6",size:.26},
+  {id:"chest",name:"Strong",hp:200,speed:1.0,cost:6,unlock:6,delay:1.6,reward:20,armor:0.5,armorRed:0.2,color:"#c9883e",size:.36},
+  {id:"runner",name:"Rapide",hp:22,speed:2.8,cost:1,unlock:3,delay:.5,reward:4,armor:0,color:"#e8dc5a",size:.22},
+  {id:"spectre",name:"Spectrogolem",hp:90,speed:1.3,cost:3,unlock:8,delay:1,reward:14,armor:0,color:"#a9b8ff",size:.3,spectre:{visible:4,ghost:2.5}},
+  {id:"tank",name:"Tank",hp:150,shield:130,speed:.85,cost:8,unlock:10,delay:2,reward:30,armor:0,color:"#8b8f9a",size:.38,leak:3},
+];
+// Règles à tester (modifiables dans le menu)
+const RULES={traits:true,interest:true,wallScale:true,fog:true,terrain:true};
+const TOWERS={
+  archer:{name:"Archer",cost:100,key:"1",color:"#d9a441",dmg:10,cd:0.75,range:3.5,aoe:0,eff:0,proj:12,
+    tiers:[[{n:"Ricochet",d:"La flèche rebondit sur un 2e ennemi (60 %).",sp:"ricochet"},{n:"Tir rapide",d:"+100 % vitesse d'attaque",m:{spd:100}}],
+           [{n:"Embrasement",d:"Brûle 3 s (25 % des dégâts/s).",sp:"burn"},{n:"Sniper",d:"+50 % portée",m:{range:50}}],
+           [{n:"Attaque puissante",d:"+200 % dégâts",m:{dmg:200}},{n:"Tir multiple",d:"Tire sur 3 cibles.",sp:"multi3"}]]},
+  bomb:{name:"Bombe",cost:150,key:"2",color:"#e06a4f",dmg:22,cd:1.6,range:3.75,minRange:1,aoe:1.2,eff:0,proj:6,
+    tiers:[[{n:"Méga bombe",d:"+50 % zone d'impact",m:{aoe:50}},{n:"Portée améliorée",d:"+25 % portée",m:{range:25}}],
+           [{n:"Étourdissement",d:"Étourdit 0,8 s (pas de nouvel étourdissement pendant 1,5 s ensuite).",sp:"stun"},{n:"Tir à répétition",d:"+100 % vitesse d'attaque",m:{spd:100}}],
+           [{n:"Bombe incendiaire",d:"Laisse une zone en feu 3 s.",sp:"fire"},{n:"Chaleur écrasante",d:"+100 % dégâts",m:{dmg:100}}]]},
+  ice:{name:"Glace",cost:50,key:"3",color:"#6fc8e8",dmg:5,cd:1.0,range:3,aoe:1.2,eff:3,proj:10,
+    tiers:[[{n:"Pic pointu",d:"+50 % dégâts",m:{dmg:50}},{n:"Vent froid",d:"+50 % portée",m:{range:50}}],
+           [{n:"Blizzard",d:"+100 % vitesse d'attaque",m:{spd:100}},{n:"Engelure",d:"Ralentissement des marques : 40 % au lieu de 20 %.",sp:"engelure"}],
+           [{n:"Vulnérabilité ultime",d:"Les ennemis gelés prennent +100 % de dégâts.",sp:"ultvuln"},{n:"Double pic",d:"Tire sur 2 cibles.",sp:"double"}]]},
+  laser:{name:"Laser",cost:250,key:"4",color:"#b07cf0",dmg:32,cd:3,range:4,aoe:1.2,eff:0,
+    tiers:[[{n:"Charge rapide",d:"Charge 1,5× plus vite.",m:{spd:50}},{n:"Multi mineur",d:"+1 rayon.",sp:"beam1"}],
+           [{n:"Seuil augmenté",d:"+100 % dégâts max.",m:{dmg:100}},{n:"Sniper",d:"+50 % portée",m:{range:50}}],
+           [{n:"Explosion",d:"À pleine charge, explose en zone.",sp:"explode"},{n:"Multi majeur",d:"+3 rayons.",sp:"beam3"}]]},
+  lighthouse:{name:"Phare",cost:60,key:"6",color:"#f2d06b",dmg:0,cd:1,range:4,vision:4,aoe:0,eff:0,noAttack:true,tiers:null},
+};
+const WALL={name:"Mur",cost:5,key:"5",color:"#8a8f99"};
+const TIER_COST=[0.8,1.4,2.2];
+// Envois : coût de base (or) et revenu gagné par vague
+const SEND={beholder:{cost:60,inc:8},runner:{cost:50,inc:6},chest:{cost:320,inc:40},tank:{cost:450,inc:56},spectre:{cost:140,inc:18}};
+const SPELL={scout:{cost:30,name:"Éclaireur",txt:"Clique sur le plateau adverse pour poser un éclaireur (vision permanente, rayon 2,5). Échap pour annuler."},
+  stun:{cost:70,name:"Paralysie",txt:"Clique sur le plateau adverse : ses tours dans la zone sont désactivées 6 s. Échap pour annuler."},
+  haste:{cost:40,name:"Célérité",txt:"Clique sur le plateau adverse : ses troupes vont 50 % plus vite dans la zone pendant 10 s. Échap pour annuler."}};
+const AUGS=[{"id":"Unlock_Archer","t":"Archer : palier {Tier}","d":"Débloque les améliorations de palier {Tier} de la tour Archer.","r":"Common","e":"UnlockTier","tw":"Archer","s":"Damage","v":0.0,"dur":0,"max":0,"min":1,"w":1.0},{"id":"Unlock_Bomb","t":"Bombe : palier {Tier}","d":"Débloque les améliorations de palier {Tier} de la tour Bombe.","r":"Common","e":"UnlockTier","tw":"Bomb","s":"Damage","v":0.0,"dur":0,"max":0,"min":1,"w":1.0},{"id":"Unlock_Ice","t":"Glace : palier {Tier}","d":"Débloque les améliorations de palier {Tier} de la tour Glace.","r":"Common","e":"UnlockTier","tw":"Ice","s":"Damage","v":0.0,"dur":0,"max":0,"min":1,"w":1.0},{"id":"Unlock_Laser","t":"Laser : palier {Tier}","d":"Débloque les améliorations de palier {Tier} de la tour Laser.","r":"Common","e":"UnlockTier","tw":"Laser","s":"Damage","v":0.0,"dur":0,"max":0,"min":1,"w":1.0},{"id":"C_Archer_Dmg","t":"Pointes d'acier","d":"+{Value} % de dégâts pour la tour Archer.","r":"Common","e":"TowerStat","tw":"Archer","s":"Damage","v":10.0,"dur":0,"max":4,"min":1,"w":1.0},{"id":"C_Archer_Spd","t":"Cordes tendues","d":"+{Value} % de vitesse d'attaque pour la tour Archer.","r":"Common","e":"TowerStat","tw":"Archer","s":"AttackSpeed","v":10.0,"dur":0,"max":4,"min":1,"w":1.0},{"id":"C_Bomb_Dmg","t":"Poudre noire","d":"+{Value} % de dégâts pour la tour Bombe.","r":"Common","e":"TowerStat","tw":"Bomb","s":"Damage","v":10.0,"dur":0,"max":4,"min":1,"w":1.0},{"id":"C_Bomb_Aoe","t":"Éclats","d":"+{Value} % de zone d'impact pour la tour Bombe.","r":"Common","e":"TowerStat","tw":"Bomb","s":"AoERadius","v":10.0,"dur":0,"max":4,"min":1,"w":1.0},{"id":"C_Ice_Dmg","t":"Glace taillée","d":"+{Value} % de dégâts pour la tour Glace.","r":"Common","e":"TowerStat","tw":"Ice","s":"Damage","v":10.0,"dur":0,"max":4,"min":1,"w":1.0},{"id":"C_Ice_Dur","t":"Froid tenace","d":"+{Value} % de durée de gel pour la tour Glace.","r":"Common","e":"TowerStat","tw":"Ice","s":"EffectDuration","v":10.0,"dur":0,"max":4,"min":1,"w":1.0},{"id":"C_Laser_Dmg","t":"Lentille polie","d":"+{Value} % de dégâts pour la tour Laser.","r":"Common","e":"TowerStat","tw":"Laser","s":"Damage","v":10.0,"dur":0,"max":4,"min":1,"w":1.0},{"id":"C_Laser_Spd","t":"Condensateur","d":"La tour Laser charge {Value} % plus vite.","r":"Common","e":"TowerStat","tw":"Laser","s":"AttackSpeed","v":8.0,"dur":0,"max":4,"min":1,"w":1.0},{"id":"C_Gold","t":"Bourse","d":"Gagne {Value} or immédiatement.","r":"Common","e":"GoldInstant","tw":"","s":"Damage","v":100.0,"dur":0,"max":0,"min":1,"w":0.8},{"id":"C_Heal","t":"Rafistolage","d":"Le cœur récupère {Value} PV.","r":"Common","e":"HeartHeal","tw":"","s":"Damage","v":4.0,"dur":0,"max":0,"min":1,"w":0.7},{"id":"C_Slow","t":"Boue","d":"Les ennemis sont {Value} % plus lents pendant {Duration} vagues.","r":"Common","e":"EnemySlow","tw":"","s":"Damage","v":10.0,"dur":3,"max":0,"min":1,"w":1.0},{"id":"C_Vuln","t":"Repérage","d":"Les ennemis subissent {Value} % de dégâts en plus pendant {Duration} vagues.","r":"Common","e":"EnemyVulnerability","tw":"","s":"Damage","v":8.0,"dur":3,"max":0,"min":1,"w":1.0},{"id":"R_Archer_Rng","t":"Œil de faucon","d":"+{Value} % de portée pour la tour Archer.","r":"Rare","e":"TowerStat","tw":"Archer","s":"Range","v":15.0,"dur":0,"max":3,"min":1,"w":1.0},{"id":"R_Bomb_Spd","t":"Mèche courte","d":"+{Value} % de vitesse d'attaque pour la tour Bombe.","r":"Rare","e":"TowerStat","tw":"Bomb","s":"AttackSpeed","v":15.0,"dur":0,"max":3,"min":1,"w":1.0},{"id":"R_Ice_Rng","t":"Vent du nord","d":"+{Value} % de portée pour la tour Glace.","r":"Rare","e":"TowerStat","tw":"Ice","s":"Range","v":15.0,"dur":0,"max":3,"min":1,"w":1.0},{"id":"R_Laser_Rng","t":"Prisme","d":"+{Value} % de portée pour la tour Laser.","r":"Rare","e":"TowerStat","tw":"Laser","s":"Range","v":15.0,"dur":0,"max":3,"min":1,"w":1.0},{"id":"R_Archer_Dmg","t":"Flèches barbelées","d":"+{Value} % de dégâts pour la tour Archer.","r":"Rare","e":"TowerStat","tw":"Archer","s":"Damage","v":18.0,"dur":0,"max":3,"min":1,"w":1.0},{"id":"R_Bomb_Aoe","t":"Charge creuse","d":"+{Value} % de zone d'impact pour la tour Bombe.","r":"Rare","e":"TowerStat","tw":"Bomb","s":"AoERadius","v":18.0,"dur":0,"max":3,"min":1,"w":1.0},{"id":"R_Ice_Dur","t":"Gel profond","d":"+{Value} % de durée de gel pour la tour Glace.","r":"Rare","e":"TowerStat","tw":"Ice","s":"EffectDuration","v":18.0,"dur":0,"max":3,"min":1,"w":1.0},{"id":"R_Laser_Dmg","t":"Cristal pur","d":"+{Value} % de dégâts pour la tour Laser.","r":"Rare","e":"TowerStat","tw":"Laser","s":"Damage","v":18.0,"dur":0,"max":3,"min":1,"w":1.0},{"id":"R_Slow","t":"Marécage","d":"Les ennemis sont {Value} % plus lents pendant {Duration} vagues.","r":"Rare","e":"EnemySlow","tw":"","s":"Damage","v":18.0,"dur":3,"max":0,"min":1,"w":1.0},{"id":"R_Vuln","t":"Points faibles","d":"Les ennemis subissent {Value} % de dégâts en plus pendant {Duration} vagues.","r":"Rare","e":"EnemyVulnerability","tw":"","s":"Damage","v":15.0,"dur":3,"max":0,"min":1,"w":1.0},{"id":"R_GoldKill","t":"Butin","d":"+{Value} % d'or par ennemi tué pendant {Duration} vagues.","r":"Rare","e":"GoldPerKill","tw":"","s":"Damage","v":20.0,"dur":5,"max":0,"min":1,"w":1.0},{"id":"R_Gold","t":"Coffre","d":"Gagne {Value} or immédiatement.","r":"Rare","e":"GoldInstant","tw":"","s":"Damage","v":250.0,"dur":0,"max":0,"min":1,"w":1.0},{"id":"R_Heal","t":"Maçonnerie","d":"Le cœur récupère {Value} PV.","r":"Rare","e":"HeartHeal","tw":"","s":"Damage","v":10.0,"dur":0,"max":0,"min":1,"w":0.8},{"id":"E_DmgAll","t":"Arsenal","d":"+{Value} % de dégâts pour toutes les tours.","r":"Epic","e":"TowerStat","tw":"","s":"Damage","v":15.0,"dur":0,"max":2,"min":6,"w":1.0},{"id":"E_SpdAll","t":"Tempête d'acier","d":"+{Value} % de vitesse d'attaque pour toutes les tours.","r":"Epic","e":"TowerStat","tw":"","s":"AttackSpeed","v":15.0,"dur":0,"max":2,"min":6,"w":1.0},{"id":"E_RngAll","t":"Tours de guet","d":"+{Value} % de portée pour toutes les tours.","r":"Epic","e":"TowerStat","tw":"","s":"Range","v":10.0,"dur":0,"max":2,"min":6,"w":1.0},{"id":"E_Archer","t":"Archers d'élite","d":"+{Value} % de dégâts pour la tour Archer.","r":"Epic","e":"TowerStat","tw":"Archer","s":"Damage","v":25.0,"dur":0,"max":2,"min":6,"w":1.0},{"id":"E_Bomb","t":"Artillerie lourde","d":"+{Value} % de dégâts pour la tour Bombe.","r":"Epic","e":"TowerStat","tw":"Bomb","s":"Damage","v":25.0,"dur":0,"max":2,"min":6,"w":1.0},{"id":"E_Ice","t":"Cœur de glace","d":"+{Value} % de durée de gel pour la tour Glace.","r":"Epic","e":"TowerStat","tw":"Ice","s":"EffectDuration","v":25.0,"dur":0,"max":2,"min":6,"w":1.0},{"id":"E_Laser","t":"Surcharge","d":"+{Value} % de dégâts pour la tour Laser.","r":"Epic","e":"TowerStat","tw":"Laser","s":"Damage","v":25.0,"dur":0,"max":2,"min":6,"w":1.0},{"id":"E_Slow","t":"Glaciation","d":"Les ennemis sont {Value} % plus lents pendant {Duration} vagues.","r":"Epic","e":"EnemySlow","tw":"","s":"Damage","v":30.0,"dur":2,"max":0,"min":6,"w":1.0},{"id":"E_Vuln","t":"Brèche","d":"Les ennemis subissent {Value} % de dégâts en plus pendant {Duration} vagues.","r":"Epic","e":"EnemyVulnerability","tw":"","s":"Damage","v":25.0,"dur":2,"max":0,"min":6,"w":1.0},{"id":"E_GoldKill","t":"Prospérité","d":"+{Value} % d'or par ennemi tué pendant {Duration} vagues.","r":"Epic","e":"GoldPerKill","tw":"","s":"Damage","v":40.0,"dur":5,"max":0,"min":6,"w":1.0},{"id":"E_Gold","t":"Trésor","d":"Gagne {Value} or immédiatement.","r":"Epic","e":"GoldInstant","tw":"","s":"Damage","v":500.0,"dur":0,"max":0,"min":6,"w":1.0},{"id":"L_DmgAll","t":"Suprématie","d":"+{Value} % de dégâts pour toutes les tours.","r":"Legendary","e":"TowerStat","tw":"","s":"Damage","v":25.0,"dur":0,"max":1,"min":12,"w":1.0},{"id":"L_SpdAll","t":"Ouragan","d":"+{Value} % de vitesse d'attaque pour toutes les tours.","r":"Legendary","e":"TowerStat","tw":"","s":"AttackSpeed","v":25.0,"dur":0,"max":1,"min":12,"w":1.0},{"id":"L_Slow","t":"Temps suspendu","d":"Les ennemis sont {Value} % plus lents pendant {Duration} vagues.","r":"Legendary","e":"EnemySlow","tw":"","s":"Damage","v":40.0,"dur":2,"max":0,"min":12,"w":1.0},{"id":"L_GoldKill","t":"Âge d'or","d":"+{Value} % d'or par ennemi tué pendant {Duration} vagues.","r":"Legendary","e":"GoldPerKill","tw":"","s":"Damage","v":75.0,"dur":4,"max":0,"min":12,"w":1.0},{"id":"L_Heal","t":"Renaissance","d":"Le cœur récupère {Value} PV.","r":"Legendary","e":"HeartHeal","tw":"","s":"Damage","v":25.0,"dur":0,"max":0,"min":12,"w":1.0}];
+AUGS.push({id:"L_FrostBreath",t:"Souffle gelé",d:"Toutes tes tours de Glace : quand un ennemi gèle, les ennemis autour reçoivent une marque de givre.",r:"Legendary",e:"IceBreath",tw:"Ice",s:"",v:0,dur:0,max:1,min:6,w:1});
+const RARITY={Common:{w:100,g:0,label:"Commun",col:"var(--common)"},Rare:{w:40,g:2,label:"Rare",col:"var(--rare)"},Epic:{w:12,g:4,label:"Épique",col:"var(--epic)"},Legendary:{w:3,g:6,label:"Légendaire",col:"var(--legend)"}};
+const UNLOCK_W=[90,55,30];
+const STATKEY={Damage:"dmg",AttackSpeed:"spd",Range:"range",AoERadius:"aoe",EffectDuration:"eff"};
+const TOWERID={Archer:"archer",Bomb:"bomb",Ice:"ice",Laser:"laser"};
+
+// ================= Utilitaires =================
+function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+const ri=(r,a,b)=>a+Math.floor(r()*(b-a+1));
+const dist=(ax,ay,bx,by)=>Math.hypot(ax-bx,ay-by);
+const key=(c,r)=>r*CFG.cols+c;
+const $=id=>document.getElementById(id);
+function log(t){if(S&&S.isAI)return;const d=document.createElement("div");d.textContent=t;$("log").prepend(d)}
+
+// ================= État =================
+// G = état global partagé (vague, chrono, vitesse). Chaque joueur a son plateau (P = toi, A = IA).
+// S = plateau "courant" : toute la simulation travaille sur S, on bascule avec withBoard().
+let G,P,A,S,boards=[];
+function withBoard(B,fn){const prev=S;S=B;try{return fn()}finally{S=prev}}
+function makeBoard(isAI){return{isAI,gold:CFG.startGold,heart:CFG.heartHP,dead:false,
+  grid:new Array(CFG.cols*CFG.rows).fill(0),revealed:new Uint8Array(CFG.cols*CFG.rows),terrain:new Uint8Array(CFG.cols*CFG.rows),reserved:new Set(),towers:[],enemies:[],projs:[],zones:[],fx:[],
+  spawn:null,cp:null,heartC:null,route:[],prevRoute:new Set(),building:null,selected:null,hover:null,drag:null,
+  spawnQueue:[],spawnT:0,waveDone:true,ready:true,ai:{t:0.5},energy:0,income:0,heat:{},incoming:[],haste:[],lastIncoming:0,
+  aug:{picks:{},perm:{},timed:[],unlocked:{archer:0,bomb:0,ice:0,laser:0},rolls:0}}}
+function newGame(){
+  const opp=$("optOpp").value;
+  G={seed:(Math.random()*1e9)|0,wave:0,phase:"countdown",timer:0,timeScale:1,over:false,view:0,
+     opp:opp==="none"?null:opp,allowBacktrack:$("optBacktrack").checked,oppDeadShown:false,started:false,time:0,ctime:0,wards:[],target:null,thover:null};
+  P=makeBoard(false);S=P;boards=[P];generateMap();initFog();
+  A=null;if(G.opp){A=makeBoard(true);boards.push(A);withBoard(A,()=>{generateMap();initFog()});const sv=$("optStyle").value,keys=Object.keys(AI_STYLES);
+    G.styleHidden=sv==="random";A.ai={t:.5,style:sv==="random"?keys[Math.floor(Math.random()*keys.length)]:sv,plan:null,lastHeart:CFG.heartHP,panic:0}}
+  $("log").innerHTML="";log(G.opp?`Partie contre l'IA (${$("optOpp").selectedOptions[0].text}). Même carte, mêmes vagues. Le dernier cœur debout gagne.`:"Partie solo.");
+  log("Pose tes défenses puis lance la vague avec GO. Les paliers se débloquent avec les augments.");
+  if(G.opp)log("L'IA attend ta première construction (ou GO) pour commencer à jouer.");
+  closeOverlays();setTime(1);refreshAll();
+}
+
+// ================= Génération de la map (même seed = même carte pour les deux joueurs) =================
+function inHeartZone(c,r){return Math.abs(c-S.heartC[0])<=1&&Math.abs(r-S.heartC[1])<=1}
+function generateMap(){
+  const R=rng(G.seed); const {cols,rows}=CFG;
+  S.heartC=[Math.floor(cols/2),rows-3];
+  for(let attempt=0;attempt<60;attempt++){
+    S.grid.fill(0); S.reserved.clear();
+    const side=ri(R,0,3);
+    if(side<=1) S.spawn=[ri(R,1,cols-2),0];
+    else if(side===2) S.spawn=[0,ri(R,1,Math.round(rows/3))];
+    else S.spawn=[cols-1,ri(R,1,Math.round(rows/3))];
+    let cp; for(let k=0;k<40;k++){cp=[ri(R,3,cols-4),ri(R,Math.round(rows*.35),Math.round(rows*.6))]; if(Math.abs(cp[0]-S.spawn[0])>=Math.round(cols*.2))break}
+    S.cp=cp;
+    for(let dc=-1;dc<=1;dc++)for(let dr=-1;dr<=1;dr++)S.reserved.add(key(S.heartC[0]+dc,S.heartC[1]+dr));
+    S.reserved.add(key(...S.spawn));S.reserved.add(key(...S.cp));
+    for(let i=0;i<CFG.rocks;i++){const w=ri(R,1,3),h=ri(R,1,2),c0=ri(R,1,cols-4),r0=ri(R,3,rows-6);
+      for(let c=c0;c<c0+w;c++)for(let r=r0;r<r0+h;r++){const k=key(c,r);if(!S.reserved.has(k)&&Math.max(Math.abs(c-S.cp[0]),Math.abs(r-S.cp[1]))>1)S.grid[k]=1}}
+    // zones de terrain : 1 marais, 2 glace, 3 magma (petites taches)
+    S.terrain.fill(0);
+    for(const tz of [1,1,2,2,3,3]){let c0,r0,tries=0;do{c0=ri(R,1,cols-2);r0=ri(R,2,rows-5);tries++}while(tries<60&&(S.grid[key(c0,r0)]||S.reserved.has(key(c0,r0))||S.terrain[key(c0,r0)]));
+      const size=ri(R,3,7),cells=[[c0,r0]];S.terrain[key(c0,r0)]=tz;
+      for(let n=1,g=0;n<size&&g<80;g++){const [bc,br]=cells[Math.floor(R()*cells.length)];const [dc,dr]=[[1,0],[-1,0],[0,1],[0,-1]][Math.floor(R()*4)];const nc=bc+dc,nr=br+dr;const k=key(nc,nr);
+        if(nc<0||nr<0||nc>=cols||nr>=rows||S.grid[k]||S.reserved.has(k)||S.terrain[k])continue;S.terrain[k]=tz;cells.push([nc,nr]);n++}}
+    S.prevRoute=new Set();
+    const res=computeRoute(null);
+    if(!res)continue;
+    const len=pathLength(res);
+    if(len>=CFG.minRoute&&len<=CFG.maxRoute||attempt>50){S.route=res;S.prevRoute=new Set(res.map(p=>key(p[0],p[1])));return}
+  }
+  S.route=computeRoute(null)||[];
+}
+function pathLength(p){let l=0;for(let i=1;i<p.length;i++)l+=dist(p[i-1][0],p[i-1][1],p[i][0],p[i][1]);return l}
+
+// ================= Pathfinding A* (8 directions, diagonale si les 2 cases voisines sont libres) =================
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+function walkable(c,r,extra){if(c<0||r<0||c>=CFG.cols||r>=CFG.rows)return false;const k=key(c,r);if(S.grid[k]!==0)return false;if(extra&&extra.has(k))return false;return true}
+function findPath(start,goal,extra,forbid){
+  const N=CFG.cols*CFG.rows,sk=key(...start),gk=key(...goal);
+  const g=new Float64Array(N*9).fill(Infinity),came=new Int32Array(N*9).fill(-1);
+  const heap=[];const push=(f,s)=>{heap.push([f,s]);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
+  const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){let l=2*i+1,r=l+1,m=i;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return top};
+  const h=(c,r)=>{const dx=Math.abs(c-goal[0]),dy=Math.abs(r-goal[1]);return Math.max(dx,dy)+(Math.SQRT2-1)*Math.min(dx,dy)};
+  const s0=sk*9+8;g[s0]=0;push(h(...start),s0);
+  const toHeart=gk===key(...S.heartC);
+  const ok=(c,r)=>{if(c<0||r<0||c>=CFG.cols||r>=CFG.rows)return false;const k=key(c,r);if(k===gk)return true;if(!toHeart&&inHeartZone(c,r))return false;if(forbid&&forbid.has(k))return false;return walkable(c,r,extra)};
+  while(heap.length){
+    const [,s]=pop();const k=(s/9)|0,d=s%9;const c=k%CFG.cols,r=(k/CFG.cols)|0;
+    if(k===gk){const out=[];let cur=s;while(cur!==-1){const kk=(cur/9)|0;out.push([kk%CFG.cols,(kk/CFG.cols)|0]);cur=came[cur]}return out.reverse()}
+    for(let i=0;i<8;i++){const [dc,dr]=DIRS[i];const nc=c+dc,nr=r+dr;if(!ok(nc,nr))continue;
+      if(dc&&dr&&(!ok(c+dc,r)||!ok(c,r+dr)))continue;
+      let cost=(dc&&dr)?Math.SQRT2:1; if(d!==8&&d!==i)cost+=0.01; const nk=key(nc,nr); if(S.prevRoute.size&&!S.prevRoute.has(nk))cost+=0.0001;
+      const ns=nk*9+i,ng=g[s]+cost; if(ng<g[ns]){g[ns]=ng;came[ns]=s;push(ng+h(nc,nr),ns)}}
+  }
+  return null;
+}
+// Chemin en deux segments (départ -> checkpoint -> cœur). Sans retour en arrière, le 2e segment ne peut pas réutiliser le 1er :
+// on essaie d'abord "1er segment le plus court", puis "2e segment le plus court" si ça bloque.
+function twoSeg(start,extra){
+  const a=findPath(start,S.cp,extra,null);
+  if(G.allowBacktrack){if(!a)return null;const b=findPath(S.cp,S.heartC,extra,null);return b?a.concat(b.slice(1)):null}
+  if(a){const b=findPath(S.cp,S.heartC,extra,new Set(a.slice(0,-1).map(p=>key(p[0],p[1]))));if(b)return a.concat(b.slice(1))}
+  const b2=findPath(S.cp,S.heartC,extra,null);if(!b2)return null;
+  const a2=findPath(start,S.cp,extra,new Set(b2.slice(1).map(p=>key(p[0],p[1]))));
+  return a2?a2.concat(b2.slice(1)):null;
+}
+function computeRoute(extra){const r=twoSeg(S.spawn,extra);if(r)return r;
+  // dernier recours : le chemin actuel reste valide s'il ne passe pas par la case bloquée
+  if(extra&&S.route.length>1&&!S.route.some(p=>extra.has(key(p[0],p[1]))))return S.route;return null}
+function enemyPath(e,extra){
+  const cur=[Math.round(e.x),Math.round(e.y)];
+  const forbidFrom=(seg)=>G.allowBacktrack?null:new Set(seg.slice(0,-1).map(p=>key(p[0],p[1])));
+  if(!e.passedCp)return twoSeg(cur,extra);
+  return findPath(cur,S.heartC,extra,null);
+}
+const pathHits=(e,set)=>{for(let i=Math.max(0,e.idx-1);i<e.path.length;i++)if(set.has(key(e.path[i][0],e.path[i][1])))return true;return false};
+
+// ================= Placement =================
+function initFog(){S.revealed.fill(0);for(let r=CFG.rows-CFG.fogBand;r<CFG.rows;r++)for(let c=0;c<CFG.cols;c++)S.revealed[key(c,r)]=1}
+function revealCircle(c,r,rad){const n=Math.ceil(rad);for(let dc=-n;dc<=n;dc++)for(let dr=-n;dr<=n;dr++){const nc=c+dc,nr=r+dr;if(nc<0||nr<0||nc>=CFG.cols||nr>=CFG.rows)continue;if(dc*dc+dr*dr<=rad*rad)S.revealed[key(nc,nr)]=1}}
+function revealTower(t){if(TOWERS[t.type].vision)revealCircle(t.c,t.r,TOWERS[t.type].vision)}  // seuls le Phare (et les murs) ouvrent le brouillard
+function whyCant(c,r){if(c<0||r<0||c>=CFG.cols||r>=CFG.rows)return null;const k=key(c,r);
+  if(S.reserved.has(k))return"Case réservée";if(RULES.fog&&!S.revealed[k])return"Brouillard : construction impossible";if(RULES.terrain&&S.terrain[k])return"Zone de terrain : construction impossible";
+  if(S.grid[k]!==0)return"Case occupée";return"Un ennemi est sur la case"}
+function refuse(c,r,msg){log(msg+".");if(!S.isAI)S.fx.push({x:c,y:r,t:1.2,txt:msg,col:"#ff8a80"})}
+function canBuildCell(c,r){if(c<0||r<0||c>=CFG.cols||r>=CFG.rows)return false;const k=key(c,r);if(S.grid[k]!==0||S.reserved.has(k))return false;
+  if(RULES.terrain&&S.terrain[k])return false;if(RULES.fog&&!S.revealed[k])return false;
+  for(const e of S.enemies)if(Math.round(e.x)===c&&Math.round(e.y)===r)return false;return true}
+function testPlacement(cells){
+  const extra=new Set(cells.map(([c,r])=>key(c,r)));
+  const route=computeRoute(extra); if(!route)return null;
+  for(const e of S.enemies){if(pathHits(e,extra)&&!enemyPath(e,extra))return null}
+  return route;
+}
+function place(type,cells){
+  const unit=type==="wall"?WALL.cost:TOWERS[type].cost;
+  if(type!=="wall"&&cells.length===1&&S.grid[key(...cells[0])]===2){
+    const [c,r]=cells[0],price=unit-Math.round(WALL.cost*CFG.sellRefund);
+    if(S.gold<price){log("Pas assez d'or.");return false}
+    S.grid[key(c,r)]=3;S.towers.push(makeTower(type,c,r));S.gold-=price;
+    if(S.selected&&S.selected.wall&&S.selected.c===c&&S.selected.r===r)S.selected=null;
+    if(!S.isAI)startMatch();refreshAll();return true}
+  const orig=cells;cells=cells.filter(([c,r])=>canBuildCell(c,r));
+  if(!cells.length){if(!S.isAI&&orig.length){const m=whyCant(...orig[0]);if(m)refuse(orig[0][0],orig[0][1],m)}return false}
+  let n=0,total=0;while(n<cells.length){const u=type==="wall"?wallCost(n):unit;if(total+u>S.gold)break;total+=u;n++}
+  if(!n){refuse(cells[0][0],cells[0][1],"Pas assez d'or");return false}
+  cells=cells.slice(0,n);
+  const route=testPlacement(cells); if(!route){refuse(cells[0][0],cells[0][1],"Bloquerait le chemin");return false}
+  for(const [c,r] of cells){
+    S.grid[key(c,r)]=type==="wall"?2:3;if(type==="wall")revealCircle(c,r,1.5);
+    if(type!=="wall")S.towers.push(makeTower(type,c,r));
+  }
+  S.gold-=total;
+  applyRoute(route,new Set(cells.map(([c,r])=>key(c,r)))); if(!S.isAI)startMatch(); refreshAll(); return true;
+}
+function wallCost(extra=0){return RULES.wallScale?WALL.cost+(aiWallCount()+extra)*CFG.wallStep:WALL.cost}
+function makeTower(type,c,r){const t={type,c,r,x:c,y:r,choices:[],cd:0,beams:[],ang:-Math.PI/2,spent:TOWERS[type].cost};revealTower(t);return t}
+function applyRoute(route,changed){
+  S.route=route;S.prevRoute=new Set(route.map(p=>key(p[0],p[1])));
+  for(const e of S.enemies){if(changed&&!pathHits(e,changed))continue;const p=enemyPath(e,null);if(p){e.path=p;e.idx=Math.min(1,p.length-1);computeSuffix(e)}}
+}
+function sellWall(w){if(S.grid[key(w.c,w.r)]!==2)return;S.grid[key(w.c,w.r)]=0;S.gold+=Math.round(WALL.cost*CFG.sellRefund);if(S.selected===w)S.selected=null;applyRoute(computeRoute(null)||S.route);refreshAll()}
+function sellTower(t){
+  S.grid[key(t.c,t.r)]=0; S.towers=S.towers.filter(x=>x!==t); S.gold+=Math.round(t.spent*CFG.sellRefund);
+  if(S.selected===t)S.selected=null; applyRoute(computeRoute(null)||S.route); refreshAll();
+}
+function buyTier(t,j){const i=t.choices.length,c=tierCost(t,i);if(i>2||!tierUnlocked(t.type,i)||S.gold<c)return false;S.gold-=c;t.spent+=c;t.choices.push(j);t.beams=[];revealTower(t);return true}
+
+// ================= Stats des tours (paliers + augments) =================
+function hasSp(t,sp){return t.choices.some((o,i)=>TOWERS[t.type].tiers[i][o].sp===sp)}
+function pct(t,stat){let p=0;t.choices.forEach((o,i)=>{const m=TOWERS[t.type].tiers[i][o].m;if(m&&m[stat])p+=m[stat]});return p+augTowerBonus(t.type,stat)}
+function tstat(t,stat){const b=TOWERS[t.type];
+  if(stat==="cd")return b.cd/(1+pct(t,"spd")/100);
+  return b[stat]*(1+pct(t,stat)/100)}
+function tierUnlocked(type,i){return i<S.aug.unlocked[type]}
+function tierCost(t,i){return Math.round(TOWERS[t.type].cost*TIER_COST[i])}
+
+// ================= Augments =================
+function augRow(id){return AUGS.find(a=>a.id===id)}
+function augTowerBonus(type,stat){let s=0;
+  const add=(a,n)=>{if(a.e==="TowerStat"&&STATKEY[a.s]===stat&&(!a.tw||TOWERID[a.tw]===type))s+=a.v*n};
+  for(const id in S.aug.perm)add(augRow(id),S.aug.perm[id]); for(const t of S.aug.timed)add(augRow(t.id),1); return s}
+function augSum(effect){let s=0;for(const id in S.aug.perm){const a=augRow(id);if(a.e===effect)s+=a.v*S.aug.perm[id]}for(const t of S.aug.timed){const a=augRow(t.id);if(a.e===effect)s+=a.v}return s}
+const enemySpeedMult=()=>1-Math.min(60,augSum("EnemySlow"))/100;
+const enemyVuln=()=>1+augSum("EnemyVulnerability")/100;
+const goldMult=()=>1+augSum("GoldPerKill")/100;
+function augAvailable(a,W){if(a.min>W)return false;
+  if(a.e==="UnlockTier")return S.aug.unlocked[TOWERID[a.tw]]<3;
+  return !(a.max>0&&(S.aug.picks[a.id]||0)>=a.max)}
+function augWeight(a,W){const w=Math.max(0,W-1);
+  if(a.e==="UnlockTier")return (UNLOCK_W[S.aug.unlocked[TOWERID[a.tw]]]||0)*a.w;
+  const R=RARITY[a.r];return R.w*(1+R.g*w/100)*a.w}
+function rollOffer(W){
+  const R=rng(G.seed^(W*7919+S.aug.rolls++));
+  let pool=AUGS.filter(a=>augAvailable(a,W)).map(a=>({a,w:augWeight(a,W)})).filter(x=>x.w>0);
+  const pick=(onlyUnlock)=>{const c=pool.filter(x=>!onlyUnlock||x.a.e==="UnlockTier");const tot=c.reduce((s,x)=>s+x.w,0);if(tot<=0)return null;let v=R()*tot;for(const x of c){v-=x.w;if(v<=0)return x}return c[c.length-1]};
+  const offer=[];const u=pick(true);if(u){offer.push(u.a);pool=pool.filter(x=>x!==u)}
+  while(offer.length<3&&pool.length){const x=pick(false);if(!x)break;offer.push(x.a);pool=pool.filter(y=>y!==x)}
+  for(let i=offer.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[offer[i],offer[j]]=[offer[j],offer[i]]}
+  return offer;
+}
+function augDisplay(a){
+  let tier=0,rar=a.r;
+  if(a.e==="UnlockTier"){tier=Math.min(S.aug.unlocked[TOWERID[a.tw]]+1,3);rar=tier<=1?"Common":tier===2?"Rare":"Epic"}
+  const f=s=>s.replace(/\{Value\}/g,Math.round(a.v)).replace(/\{Duration\}/g,a.dur).replace(/\{Tier\}/g,["","I","II","III"][tier]);
+  return{t:f(a.t),d:f(a.d),rar}
+}
+function pickAug(a){
+  log("Augment : "+augDisplay(a).t);
+  S.aug.picks[a.id]=(S.aug.picks[a.id]||0)+1;
+  if(a.e==="GoldInstant")S.gold+=Math.round(a.v);
+  else if(a.e==="HeartHeal")S.heart=Math.min(CFG.heartHP,S.heart+a.v);
+  else if(a.e==="UnlockTier"){const t=TOWERID[a.tw];S.aug.unlocked[t]=Math.min(3,S.aug.unlocked[t]+1)}
+  else if(a.dur>0)S.aug.timed.push({id:a.id,left:a.dur});
+  else S.aug.perm[a.id]=(S.aug.perm[a.id]||0)+1;
+}
+function showOffer(){
+  const offer=rollOffer(G.wave+1);const box=$("offer");box.innerHTML="";
+  if(!offer.length){P.ready=true;return}
+  for(const a of offer){const d=augDisplay(a);const R=RARITY[d.rar];
+    const b=document.createElement("button");b.className="aug";b.style.borderColor=R.col;
+    b.innerHTML=`<span class="rar" style="color:${R.col}">${R.label}</span><span class="t"></span><span class="d"></span>`;
+    b.querySelector(".t").textContent=d.t;b.querySelector(".d").textContent=d.d;
+    b.onclick=()=>{withBoard(P,()=>pickAug(a));P.ready=true;$("ovAug").hidden=true;refreshAll()};box.appendChild(b)}
+  $("ovAug").hidden=false;
+}
+
+// ================= Traits de vague (annoncés à l'avance, identiques pour les deux joueurs) =================
+const TRAITS=[
+  {id:"normal",name:"Standard",desc:"Rien de spécial."},
+  {id:"fast",name:"Rapides",desc:"+40 % de vitesse, −20 % de PV.",speed:1.4,hp:.8},
+  {id:"armored",name:"Blindés",desc:"Chaque coup perd 4 dégâts (au moins 20 % passent). Brûlure, feu et rayon : −30 %.",flat:4},
+  {id:"regen",name:"Régénérants",desc:"Régénèrent 3 % de leurs PV max par seconde.",regen:.03},
+  {id:"swarm",name:"Essaim",desc:"+60 % d'ennemis, −40 % de PV.",count:1.6,hp:.6},
+  {id:"cold",name:"Insensibles au froid",desc:"Ni ralentis, ni gelés.",cold:true},
+  {id:"rush",name:"Ruée",desc:"Uniquement des golems rapides, en grand nombre.",only:"runner",count:1.25,min:5},
+  {id:"siege",name:"Siège",desc:"Uniquement des Tanks à bloc de roche.",only:"tank",min:12},
+  {id:"ghosts",name:"Ruée spectrale",desc:"Uniquement des Spectrogolems : invisibles par intervalles, seuls le gel et les dégâts de zone les gênent.",only:"spectre",min:10},
+];
+const enemyIdx=id=>ENEMIES.findIndex(e=>e.id===id);
+function bossType(W){const n=W/CFG.bossEvery;return enemyIdx(n===1?"beholder":["tank","chest","spectre"][(n-2)%3])}
+function waveTrait(W){
+  if(W>0&&W%CFG.bossEvery===0)return{id:"boss",name:"Boss : "+ENEMIES[bossType(W)].name+" colosse",desc:"Un golem colosse ferme la vague : PV ×6, s'il passe il retire 10 PV au cœur."+(ENEMIES[bossType(W)].id==="tank"?" Son bloc de roche a 50 % d'armure.":"")};
+  if(!RULES.traits||W<4)return TRAITS[0];const R=rng(G.seed*97+W*13);R();if(R()<.2)return TRAITS[0];
+  const pool=TRAITS.slice(1).filter(t=>(t.min||4)<=W);return pool[Math.floor(R()*pool.length)]}
+
+// ================= Génération des vagues (port de GenerateEndlessWave, identique pour les deux joueurs) =================
+function generateWave(W){
+  const E=CFG.endless,R=rng(G.seed*31+W);
+  const early=(arr)=>arr[W-1]!==undefined?arr[W-1]:1;
+  const unlocked=ENEMIES.map((e,i)=>i).filter(i=>ENEMIES[i].unlock<=W);
+  const trw=waveTrait(W),onlyI=trw.only?enemyIdx(trw.only):-1,pickable=onlyI>=0?[onlyI]:unlocked;
+  const newest=unlocked.reduce((a,b)=>ENEMIES[b].unlock>=ENEMIES[a].unlock?b:a,unlocked[0]);
+  const late=Math.max(E.lateStart,1);
+  const waveHP=Math.pow(E.healthGrowth,Math.min(W,late)-1)*Math.pow(E.lateGrowth,Math.max(0,W-late))*early(E.earlyHealth);
+  const hpFor=t=>{const since=W-ENEMIES[t].unlock;return waveHP*(E.introHealth[since]!==undefined?E.introHealth[since]:1)};
+  const numGroups=Math.min(Math.max(Math.floor(W/E.groupsDivider)+1,1),E.maxGroups);
+  const budget=(E.budgetBase+E.budgetPerWave*W+E.budgetQuad*W*W)*(waveTrait(W).count||1);
+  const gb=Math.max(budget/numGroups,1); const boss=false; const out=[];
+  for(let g=0;g<numGroups;g++){
+    let seq=[];
+    if(boss&&g===numGroups-1){const n=Math.max(Math.floor(gb/ENEMIES[newest].cost),1);for(let i=0;i<n;i++)seq.push(newest)}
+    else{let rem=gb;const minC=Math.min(...pickable.map(t=>ENEMIES[t].cost));let s=0;
+      while(rem>=minC&&s++<1000){const aff=pickable.filter(t=>ENEMIES[t].cost<=rem);if(!aff.length)break;const p=aff[Math.floor(R()*aff.length)];seq.push(p);rem-=ENEMIES[p].cost}
+      if(!seq.length)seq.push(pickable[0]);
+      for(let i=seq.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[seq[i],seq[j]]=[seq[j],seq[i]]}}
+    const total=seq.reduce((s,t)=>s+ENEMIES[t].delay*early(E.earlySpawn),0);
+    const sc=(E.maxGroupSpawnTime>0&&total>E.maxGroupSpawnTime)?E.maxGroupSpawnTime/total:1;
+    seq.forEach((t,i)=>out.push({type:t,hp:hpFor(t),delay:Math.max(ENEMIES[t].delay*early(E.earlySpawn)*sc,0.1)+(i===0&&g>0?E.groupDelay:0)}));
+  }
+  if(W%CFG.bossEvery===0){const bt=bossType(W);out.push({type:bt,hp:hpFor(bt),delay:E.groupDelay+2,boss:true})}
+  return out;
+}
+
+// ================= Déroulé des vagues (synchronisé) =================
+function waveHpMult(W,t){const E=CFG.endless,early=a=>a[W-1]!==undefined?a[W-1]:1,late=Math.max(E.lateStart,1);
+  const w=Math.pow(E.healthGrowth,Math.min(W,late)-1)*Math.pow(E.lateGrowth,Math.max(0,W-late))*early(E.earlyHealth);const since=W-ENEMIES[t].unlock;return w*(E.introHealth[since]!==undefined?E.introHealth[since]:1)}
+function sendCost(B,t){return Math.round(SEND[ENEMIES[t].id].cost*(1+CFG.sendHeat*(B.heat[t]||0)))}
+function sendTroop(from,to,t){const c=sendCost(from,t);if(G.phase!=="countdown"||from.gold<c||!to||to.dead)return false;from.gold-=c;from.heat[t]=(from.heat[t]||0)+1;
+  from.income=Math.min(CFG.incomeCap,from.income+SEND[ENEMIES[t].id].inc);to.incoming.push(t);return true}
+function plog(txt){withBoard(P,()=>log(txt))}
+function castStun(to,c,r){for(const t of to.towers)if((t.c-c)**2+(t.r-r)**2<=CFG.stunRadius**2){t.disabled=CFG.stunTime;t.beams=[]}to.fx.push({x:c,y:r,t:.9,ring:CFG.stunRadius,col:"#b48cff"})}
+function castHaste(to,c,r){to.haste.push({c,r,t:CFG.hasteTime})}
+function castTarget(k,c,r){if(P.energy<SPELL[k].cost){plog("Pas assez d'énergie.");return}P.energy-=SPELL[k].cost;startMatch();
+  if(k==="scout"){G.wards.push({c,r,t:Infinity});plog("Éclaireur posé chez l'IA.")}
+  else if(k==="stun"){castStun(A,c,r);plog("Paralysie lancée sur le plateau de l'IA.")}
+  else{castHaste(A,c,r);plog("Célérité lancée sur le plateau de l'IA.")}}
+function startMatch(){if(G.started)return;G.started=true;if(A)log("Le match commence : l'IA se met à construire.")}
+function startWave(){
+  if(G.phase!=="countdown"||G.over)return;
+  startMatch();
+  G.wave++; G.phase="wave"; G.overT=CFG.waveOverlap;
+  for(const B of boards){if(B.dead)continue;B.spawnQueue=generateWave(G.wave);{const inc=B.incoming.splice(0);B.lastIncoming=inc.length;inc.forEach((ty,i)=>B.spawnQueue.push({type:ty,hp:waveHpMult(G.wave,ty),delay:i===0?2:.7}))}B.spawnT=B.spawnQueue.length?B.spawnQueue[0].delay:0;B.waveDone=false;B.ready=false}
+  log(`Vague ${G.wave} : ${P.spawnQueue.length} ennemis${P.lastIncoming?`, dont ${P.lastIncoming} envoyé${P.lastIncoming>1?"s":""} par l'IA`:""}.`); refreshAll();
+}
+function startCountdown(){G.phase="countdown";G.timer=(G.wave+1)%CFG.bossEvery===0?CFG.bossPrep:CFG.timeBetweenWaves;const tr=waveTrait(G.wave+1);if(tr.id!=="normal")log(`Vague ${G.wave+1} annoncée : ${tr.name}. ${tr.desc}`);refreshAll()}
+function boardWaveCompleted(forced){
+  const interest=RULES.interest?Math.min(CFG.interestCap,Math.floor(S.gold*CFG.interestRate)):0;
+  const bonus=CFG.waveBonusBase+CFG.waveBonusPerWave*G.wave+S.income; S.gold+=bonus+interest;
+  for(const k in S.heat)S.heat[k]*=CFG.heatDecay;
+  for(const t of S.aug.timed)t.left--; S.aug.timed=S.aug.timed.filter(t=>t.left>0);
+  S.waveDone=true;
+  if(S.isAI){const offer=rollOffer(G.wave+1);if(offer.length)pickAug(aiPickAug(offer));S.ready=true}
+  else{const gain=`+${bonus} or${interest?` (+${interest} d'intérêts)`:""}`;
+    if(forced){S.pendingOffers=(S.pendingOffers||0)+1;S.ready=true;log(`Vague ${G.wave} : prime touchée (${gain}). Ton augment arrivera quand tous tes ennemis seront éliminés.`)}
+    else{log(`Vague ${G.wave} terminée : ${gain}.`);showOffer()}}
+}
+function spawnEnemy(q){
+  const def=ENEMIES[q.type],tr=waveTrait(G.wave);const mult=CFG.hpScale*q.hp*(tr.hp||1)*(q.boss?CFG.bossHp:1)*overtimeMult();const hp=def.hp*mult;
+  const e={def,hp,maxHp:hp,x:S.spawn[0],y:S.spawn[1],path:S.route.slice(),idx:1,passedCp:false,
+    lane:[(Math.random()-.5)*.4,(Math.random()-.5)*.4],speedAug:enemySpeedMult(),
+    stacks:0,lastMark:-99,frozen:0,immune:0,stun:0,burn:0,burnDps:0,slowPct:20,suffix:[],tr,spectral:false,specT:def.spectre?def.spectre.visible:0,shield:(def.shield||0)*mult,maxShield:(def.shield||0)*mult,boss:!!q.boss,leak:q.boss?10:(def.leak||1),tz:0};
+  computeSuffix(e); S.enemies.push(e);
+}
+function overtimeMult(){const m=(G.ctime-CFG.overtimeStart)/60;return m>0?Math.pow(CFG.overtimeGrowth,m):1}
+function computeSuffix(e){const p=e.path,n=p.length;e.suffix=new Array(n).fill(0);for(let i=n-2;i>=0;i--)e.suffix[i]=e.suffix[i+1]+dist(p[i][0],p[i][1],p[i+1][0],p[i+1][1])}
+function remaining(e){if(e.idx>=e.path.length)return 0;const p=e.path[e.idx];return dist(e.x,e.y,p[0],p[1])+e.suffix[e.idx]}
+
+// ================= Dégâts et statuts =================
+let NOW=0;
+function damage(e,amount,isHit){
+  if(e.dead)return; if(e.tr.flat)amount=isHit?Math.max(amount*.2,amount-e.tr.flat):amount*.7;
+  amount*=enemyVuln(); if(e.frozen>0&&e.ultVuln)amount*=2;
+  if(e.shield>0){e.shield=Math.max(0,e.shield-amount*(e.boss&&e.def.id==="tank"?.5:1));if(e.shield===0)S.fx.push({x:e.x,y:e.y,t:.4,ring:.7,col:"#c9bfae"});return}
+  const thr=e.maxHp*(1-e.def.armor);let rem=amount;
+  if(e.def.armor>0&&e.hp>thr){const mult=1-e.def.armorRed,armorHP=e.hp-thr,red=rem*mult;
+    if(red<armorHP){e.hp-=red;rem=0}else{e.hp=thr;rem=Math.max(0,rem-armorHP/mult)}}
+  e.hp-=rem;
+  if(e.hp<=0){e.dead=true;const g=Math.round(CFG.killGold*e.def.reward*(e.boss?10:1)*(1+CFG.rewardGrowth*(G.wave-1))*goldMult());S.gold+=g;S.fx.push({x:e.x,y:e.y,t:.4,txt:"+"+g});S.fx.push({x:e.x,y:e.y,t:.5,debris:true,col:e.def.color,a:Math.random()*6})}
+}
+function frostMark(e,slowPct,freezeDur,breathR,ult){
+  if(e.dead||e.frozen>0||e.immune>0||e.tr.cold)return;
+  e.slowPct=slowPct; e.stacks=Math.min(CFG.frost.maxStacks,e.stacks+1); e.lastMark=NOW;
+  if(e.stacks>=CFG.frost.maxStacks){e.frozen=freezeDur;e.stacks=0;e.ultVuln=!!ult;
+    if(breathR>0){S.fx.push({x:e.x,y:e.y,t:.4,ring:breathR,col:"#9fe3ff"});for(const o of S.enemies)if(o!==e&&dist(o.x,o.y,e.x,e.y)<=breathR)frostMark(o,slowPct,freezeDur,0,ult)}}
+}
+function enemySpeed(e){
+  if(e.frozen>0||e.stun>0)return 0;
+  let s=e.def.speed*e.speedAug*(e.tr.speed||1)*(e.boss?.75:1)*(e.tz===1?CFG.terrain.marsh:e.tz===2?CFG.terrain.ice:1); if(e.stacks>0)s*=1-e.slowPct/100;
+  for(const h of S.haste)if((e.x-h.c)**2+(e.y-h.r)**2<=CFG.hasteRadius**2){s*=CFG.hasteMult;break}
+  return s;
+}
+function targetsInRange(t,range,minR=0){return S.enemies.filter(e=>!e.dead&&!e.spectral&&dist(e.x,e.y,t.x,t.y)<=range&&dist(e.x,e.y,t.x,t.y)>=minR).sort((a,b)=>((b.shield>0)-(a.shield>0))||remaining(a)-remaining(b))}
+
+// ================= Mise à jour =================
+function update(dt){
+  if(G.over)return;
+  NOW+=dt;if(G.started&&G.wave>0){G.time+=dt;if(G.phase==="wave")G.ctime+=dt}
+  for(const w of G.wards)w.t-=dt;G.wards=G.wards.filter(w=>w.t>0);
+  if(G.phase==="countdown"&&G.wave>0){G.timer-=dt;if(G.timer<=0)startWave()}
+  for(const B of boards)if(!B.dead)withBoard(B,()=>updateBoard(dt));
+  if(P.dead){gameOver(false);return}
+  if(A&&A.dead&&!G.oppDeadShown){G.oppDeadShown=true;victory();}
+  // vague qui traîne : 25 s après la dernière apparition, on la considère terminée (les ennemis restants continuent d'avancer)
+  if(G.phase==="wave"&&boards.every(B=>B.dead||!B.spawnQueue.length)&&boards.some(B=>!B.dead&&!B.waveDone)){G.overT-=dt;
+    if(G.overT<=0){if(!P.dead&&!P.waveDone)log("La vague traîne : la suivante arrive quand même, les ennemis restants continuent d'avancer.");for(const B of boards)if(!B.dead&&!B.waveDone)withBoard(B,()=>boardWaveCompleted(true))}}
+  if(G.phase==="wave"&&boards.every(B=>B.dead||(B.waveDone&&B.ready)))startCountdown();
+}
+function updateBoard(dt){
+  if(G.started)S.energy=Math.min(CFG.energyMax,S.energy+CFG.energyRegen*dt);
+  for(const h of S.haste)h.t-=dt;S.haste=S.haste.filter(h=>h.t>0);
+  if(S.isAI&&G.started){S.ai.t-=dt;if(S.ai.t<=0)aiThink()}
+  if(G.phase==="wave"&&S.spawnQueue.length){S.spawnT-=dt;while(S.spawnQueue.length&&S.spawnT<=0){spawnEnemy(S.spawnQueue.shift());if(S.spawnQueue.length)S.spawnT+=S.spawnQueue[0].delay}}
+  for(const e of S.enemies){
+    if(e.dead)continue;
+    if(e.frozen>0){e.frozen-=dt;if(e.frozen<=0)e.immune=CFG.frost.immunity}
+    else if(e.immune>0)e.immune-=dt;
+    if(e.stacks>0&&NOW-e.lastMark>CFG.frost.markLife)e.stacks=0;
+    if(e.stun>0)e.stun-=dt;if(e.stunImm>0)e.stunImm-=dt;
+    if(e.def.spectre){if(e.frozen>0){if(e.spectral){e.spectral=false;e.specT=e.def.spectre.visible}}   // gelé : redevient visible, cycle en pause
+      else{e.specT-=dt;if(e.specT<=0){e.spectral=!e.spectral;e.specT=e.spectral?e.def.spectre.ghost:e.def.spectre.visible}}}
+    if(e.burn>0){e.burn-=dt;damage(e,e.burnDps*dt)}
+    if(e.tr.regen&&e.hp<e.maxHp)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*e.tr.regen*dt);
+    e.tz=RULES.terrain?S.terrain[key(Math.min(CFG.cols-1,Math.max(0,Math.round(e.x))),Math.min(CFG.rows-1,Math.max(0,Math.round(e.y))))]:0;
+    if(e.tz===3)damage(e,e.maxHp*CFG.terrain.magma*dt);
+    let move=enemySpeed(e)*dt;
+    while(move>0&&e.idx<e.path.length){const p=e.path[e.idx];const last=e.idx<e.path.length-1?1:0;const tx=p[0]+e.lane[0]*last,ty=p[1]+e.lane[1]*last;
+      const d=dist(e.x,e.y,tx,ty);if(d<=move){e.x=tx;e.y=ty;move-=d;if(p[0]===S.cp[0]&&p[1]===S.cp[1])e.passedCp=true;e.idx++}else{e.x+=(tx-e.x)/d*move;e.y+=(ty-e.y)/d*move;move=0}}
+    if(Math.max(Math.abs(e.x-S.heartC[0]),Math.abs(e.y-S.heartC[1]))<=1.02){e.dead=true;S.heart-=e.leak;if(S.heart<=0){S.heart=0;S.dead=true}}
+  }
+  for(const z of S.zones){z.t-=dt;for(const e of S.enemies)if(!e.dead&&dist(e.x,e.y,z.x,z.y)<=z.r)damage(e,z.dps*dt)}
+  S.zones=S.zones.filter(z=>z.t>0);
+  for(const t of S.towers)updateTower(t,dt);
+  for(const p of S.projs){
+    const tg=p.target; if(tg&&!tg.dead){p.tx=tg.x;p.ty=tg.y}
+    const d=dist(p.x,p.y,p.tx,p.ty),step=p.speed*dt;
+    if(d<=step){p.x=p.tx;p.y=p.ty;p.done=true;hit(p)}else{p.x+=(p.tx-p.x)/d*step;p.y+=(p.ty-p.y)/d*step}
+  }
+  S.projs=S.projs.filter(p=>!p.done);
+  S.enemies=S.enemies.filter(e=>!e.dead);
+  for(const f of S.fx){f.t-=dt;if(f.txt)f.y-=dt*.8} S.fx=S.fx.filter(f=>f.t>0);
+  if(G.phase==="wave"&&!S.waveDone&&!S.dead&&!S.spawnQueue.length&&!S.enemies.length)boardWaveCompleted();
+  else if(!S.isAI&&S.pendingOffers>0&&!S.dead&&!S.spawnQueue.length&&!S.enemies.length&&$("ovAug").hidden){S.pendingOffers--;showOffer()}
+}
+function fire(t,target,extra){S.projs.push(Object.assign({x:t.x,y:t.y,tx:target.x,ty:target.y,target,speed:TOWERS[t.type].proj,tower:t,dmg:tstat(t,"dmg")},extra||{}))}
+function updateTower(t,dt){if(TOWERS[t.type].noAttack)return;if(t.disabled>0){t.disabled-=dt;return}
+  const range=tstat(t,"range");
+  if(t.type==="laser")return updateLaser(t,dt,range);
+  t.cd-=dt; if(t.cd>0)return;
+  const list=targetsInRange(t,range,TOWERS[t.type].minRange||0); if(!list.length)return;
+  t.cd=tstat(t,"cd");t.ang=Math.atan2(list[0].y-t.y,list[0].x-t.x);
+  if(t.type==="archer"){const n=hasSp(t,"multi3")?3:1;list.slice(0,n).forEach(e=>fire(t,e))}
+  else if(t.type==="bomb")fire(t,list[0],{aoe:tstat(t,"aoe")});
+  else if(t.type==="ice"){const n=hasSp(t,"double")?2:1;list.slice(0,n).forEach(e=>fire(t,e))}
+}
+function hit(p){
+  const t=p.tower,type=t.type;
+  if(type==="archer"){if(!p.target||p.target.dead||p.target.spectral)return;damage(p.target,p.dmg,true);
+    if(hasSp(t,"burn")){p.target.burn=3;p.target.burnDps=p.dmg*.25}
+    if(hasSp(t,"ricochet")&&!p.bounced){const o=S.enemies.filter(e=>!e.dead&&!e.spectral&&e!==p.target&&dist(e.x,e.y,p.target.x,p.target.y)<=2).sort((a,b)=>dist(a.x,a.y,p.x,p.y)-dist(b.x,b.y,p.x,p.y))[0];
+      if(o)S.projs.push({x:p.x,y:p.y,tx:o.x,ty:o.y,target:o,speed:p.speed,tower:t,dmg:p.dmg*.6,bounced:true})}}
+  else if(type==="bomb"){S.fx.push({x:p.x,y:p.y,t:.3,ring:p.aoe,col:"#ff8a5c"});
+    for(const e of S.enemies)if(!e.dead&&dist(e.x,e.y,p.x,p.y)<=p.aoe){damage(e,p.dmg,true);if(hasSp(t,"stun")&&!(e.stunImm>0)){e.stun=.8;e.stunImm=2.3}}
+    if(hasSp(t,"fire"))S.zones.push({x:p.x,y:p.y,r:p.aoe,t:3,dps:p.dmg*.25})}
+  else if(type==="ice"){if(!p.target||p.target.dead||p.target.spectral)return;
+    frostMark(p.target,hasSp(t,"engelure")?40:20,tstat(t,"eff"),S.aug.perm.L_FrostBreath?tstat(t,"aoe"):0,hasSp(t,"ultvuln"));damage(p.target,p.dmg,true)}
+}
+function updateLaser(t,dt,range){
+  const n=1+(hasSp(t,"beam1")?1:0)+(hasSp(t,"beam3")?3:0);
+  const list=targetsInRange(t,range); const chargeTime=tstat(t,"cd"),maxDps=tstat(t,"dmg");
+  const keep=t.beams.filter(b=>!b.e.dead&&list.includes(b.e));
+  for(const e of list){if(keep.length>=n)break;if(!keep.some(b=>b.e===e))keep.push({e,t:0,boom:0})}
+  t.beams=keep.slice(0,n);if(t.beams.length)t.ang=Math.atan2(t.beams[0].e.y-t.y,t.beams[0].e.x-t.x);
+  for(const b of t.beams){b.t+=dt;const ratio=Math.min(1,b.t/chargeTime);damage(b.e,maxDps*(0.1+0.9*ratio)*dt);
+    if(ratio>=1&&hasSp(t,"explode")){b.boom-=dt;if(b.boom<=0){b.boom=2;const r=tstat(t,"aoe");S.fx.push({x:b.e.x,y:b.e.y,t:.35,ring:r,col:"#d6a8ff"});for(const e of S.enemies)if(!e.dead&&dist(e.x,e.y,b.e.x,b.e.y)<=r)damage(e,maxDps,true)}}}
+}
+function gameOver(){G.over=true;menuOpen=true;$("menuTitle").textContent="Défaite";
+  $("menuText").textContent=G.opp?(A.dead?`Les deux cœurs sont tombés. Tu tiens jusqu'à la vague ${G.wave}.`:`Ton cœur est tombé à la vague ${G.wave}. L'IA tenait encore avec ${A.heart} PV.`):`Le cœur est tombé à la vague ${G.wave}.`;
+  if(A)$("menuText").textContent+=` Style de l'IA : ${AI_STYLES[A.ai.style].name}.`;$("mResume").hidden=true;$("ovMenu").hidden=false;refreshAll()}
+function victory(){menuOpen=true;$("menuTitle").textContent="Victoire !";
+  $("menuText").textContent=`Le cœur de l'IA est tombé à la vague ${G.wave}. Il te restait ${P.heart} PV. Tu peux continuer en solo pour voir jusqu'où tu tiens. Son style : ${AI_STYLES[A.ai.style].name}.`;
+  $("mResume").textContent="Continuer";$("mResume").hidden=false;$("ovMenu").hidden=false;log(`Victoire à la vague ${G.wave}.`)}
+
+// ================= IA =================
+// Style = quel set de tours et où elle pose. Niveau = qualité des décisions (erreurs, hésitations, temps de réaction).
+const AI_LEVEL={easy:{skill:.25},normal:{skill:.55},hard:{skill:.9}};
+// upg : option choisie à chaque palier [I,II,III] (0 = gauche, 1 = droite). null = au hasard.
+const AI_STYLES={
+  maze:{name:"Labyrinthe",desc:"Beaucoup de murs, archers et glace répartis le long du chemin.",mix:{archer:3,ice:2,bomb:.6,laser:1},unlock:{ice:2,bomb:5,laser:7},wallRatio:10,maxWalls:135,anchor:null,cluster:0,upg:{archer:[1,1,0],bomb:[0,1,1],ice:[1,1,1],laser:[0,0,1]}},
+  artillery:{name:"Artilleur",desc:"Bombes groupées autour du checkpoint, peu de murs.",mix:{bomb:4,archer:1.2,ice:1,laser:.4},unlock:{bomb:1,ice:3,laser:8},wallRatio:2,maxWalls:30,anchor:"cp",cluster:1.5,upg:{archer:[1,1,0],bomb:[0,0,1],ice:[0,1,0],laser:[0,0,1]}},
+  frost:{name:"Givre et laser",desc:"Glace pour ralentir, lasers juste derrière, vers la fin du chemin.",mix:{ice:3,laser:3,archer:1,bomb:.3},unlock:{ice:1,laser:4,bomb:9},wallRatio:5,maxWalls:72,anchor:.7,cluster:1,upg:{archer:[1,1,0],bomb:[0,1,1],ice:[1,1,0],laser:[0,1,1]}},
+  archers:{name:"Pluie de flèches",desc:"Des archers en masse dès l'entrée du chemin.",mix:{archer:6,ice:1,bomb:.5,laser:.3},unlock:{ice:3,bomb:6,laser:10},wallRatio:3,maxWalls:48,anchor:.2,cluster:.6,upg:{archer:[0,0,1],bomb:[0,1,1],ice:[1,0,1],laser:[1,1,1]}},
+  balanced:{name:"Équilibré",desc:"Un peu de tout, réparti sur le chemin.",mix:{archer:3,bomb:2,ice:1.2,laser:2},unlock:{ice:2,bomb:3,laser:6},wallRatio:6,maxWalls:90,anchor:null,cluster:.3,upg:null},
+};
+const aiSkill=()=>AI_LEVEL[G.opp].skill;
+const aiWallCount=()=>S.grid.reduce((n,v)=>n+(v===2?1:0),0);
+function aiThink(){
+  const K=aiSkill(),st=AI_STYLES[S.ai.style];
+  S.ai.t=Math.max(.3,(2.6-2*K)*(0.6+Math.random()*0.8));      // temps de réaction irrégulier
+  if(S.heart<S.ai.lastHeart&&K<.8)S.ai.panic=2;                // une fuite : elle panique et renforce près du cœur
+  S.ai.lastHeart=S.heart;
+  aiOffense(K);
+  if(Math.random()<.45*(1-K))return;                          // hésite, regarde ailleurs
+  const acts=Math.min(6,1+Math.floor(S.gold/600));             // plus elle est riche, plus elle enchaîne d'actions
+  for(let n=0;n<acts;n++){
+  if(!S.ai.plan)S.ai.plan=aiNewPlan(st,K);
+  const pl=S.ai.plan,cost=aiPlanCost(pl);
+  if(cost==null){S.ai.plan=null;continue}
+  if(S.gold<cost)return;                                       // économise pour ce qu'elle a en tête
+  let ok=false;
+  if(pl.kind==="upg")ok=buyTier(pl.t,pl.opt);
+  else if(pl.kind==="wall")ok=aiWall(K);
+  else ok=aiTower(pl.type,st,K);
+  if(ok&&pl.kind==="tower"&&S.ai.panic>0)S.ai.panic--;
+  S.ai.plan=null;
+  }
+}
+function aiOffense(K){const opp=P;if(!opp||opp.dead)return;
+  const reserve=600+G.wave*80;
+  if(G.phase==="countdown"&&G.wave>=2&&S.gold>reserve&&Math.random()<.15+.25*K){
+    const types=ENEMIES.map((e,i)=>i).filter(i=>SEND[ENEMIES[i].id]&&ENEMIES[i].unlock<=G.wave);const ty=types[Math.floor(Math.random()*types.length)];
+    const n=1+Math.floor(Math.random()*3);for(let i=0;i<n;i++){if(sendCost(S,ty)>S.gold-reserve)break;sendTroop(S,opp,ty)}}
+  if(G.phase==="wave"&&opp.enemies.length>4){
+    if(S.energy>=SPELL.stun.cost&&Math.random()<.25&&opp.towers.length){let best=null,bs=0;
+      for(const c of opp.towers){const n=opp.towers.filter(t=>(t.c-c.c)**2+(t.r-c.r)**2<=CFG.stunRadius**2&&!TOWERS[t.type].noAttack).length;if(n>bs){bs=n;best=c}}
+      if(best){S.energy-=SPELL.stun.cost;castStun(opp,best.c,best.r);plog(`L'IA lance Paralysie sur ton plateau : ${bs} tour(s) désactivée(s) ${CFG.stunTime} s !`)}}
+    else if(S.energy>=SPELL.haste.cost+20&&Math.random()<.2&&opp.route.length){const p=opp.route[Math.floor(opp.route.length*(.3+.5*Math.random()))];
+      S.energy-=SPELL.haste.cost;castHaste(opp,p[0],p[1]);plog("L'IA lance Célérité sur ton chemin : tes ennemis accélèrent dans la zone jaune.")}}
+}
+function aiNewPlan(st,K){
+  {const walls=aiWallCount();if(S.towers.length>=2&&walls<st.maxWalls&&walls<S.towers.length*st.wallRatio&&S.ai.panic===0&&(G.phase==="countdown"||S.enemies.length<25)&&Math.random()<.45)return{kind:"wall"}}   // les murs sont bon marché : priorité au labyrinthe
+  const upg=S.towers.filter(t=>t.choices.length<3&&tierUnlocked(t.type,t.choices.length));
+  if(upg.length&&Math.random()<.3+.4*K){
+    const t=upg[Math.floor(Math.random()*upg.length)],i=t.choices.length;
+    let opt=st.upg?st.upg[t.type][i]:(Math.random()<.5?0:1);
+    if(Math.random()<.3*(1-K))opt=1-opt;                       // choix pas toujours cohérent
+    return{kind:"upg",t,opt}}
+  if(RULES.fog&&S.route.length){const rv=S.route.filter(p=>S.revealed[key(p[0],p[1])]).length/S.route.length,lh=S.towers.filter(t=>t.type==="lighthouse").length;
+    if((rv<.45&&lh<4)||(rv<.75&&lh<3&&Math.random()<.35))return{kind:"tower",type:"lighthouse"}}
+  const walls=aiWallCount(),towers=S.towers.length;
+  const canWall=towers>=2&&walls<st.maxWalls&&walls<towers*st.wallRatio&&S.ai.panic===0&&(G.phase==="countdown"||S.enemies.length<25);
+  if(canWall&&Math.random()<.7)return{kind:"wall"};
+  return{kind:"tower",type:aiTowerType(st,K)};
+}
+function aiPlanCost(pl){
+  if(pl.kind==="upg")return S.towers.includes(pl.t)&&pl.t.choices.length<3?tierCost(pl.t,pl.t.choices.length):null;
+  if(pl.kind==="wall")return wallCost();
+  return pl.type?TOWERS[pl.type].cost:null;
+}
+function aiTowerType(st,K){
+  const W=Math.max(1,G.wave);const count=t=>S.towers.filter(x=>x.type===t).length;
+  let best=null,score=Infinity;
+  for(const t in st.mix){if(W<(st.unlock[t]||1))continue;const s=count(t)/st.mix[t]+Math.random()*(1-K)*1.5;if(s<score){score=s;best=t}}
+  return best||"archer";
+}
+function aiWall(K){
+  const cand=new Map();
+  for(const [c,r] of S.route){for(const [dc,dr] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const nc=c+dc,nr=r+dr;if(canBuildCell(nc,nr))cand.set(key(nc,nr),[nc,nr])}}
+  const list=[...cand.values()];for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}
+  const n=G.phase==="wave"?6:Math.round(8+K*14),base=pathLength(S.route),good=[];
+  for(const cell of list.slice(0,n)){const r=testPlacement([cell]);if(!r)continue;const g=pathLength(r)-base;if(g>0.3)good.push({cell,g})}
+  if(!good.length){                                            // aucun mur n'allonge le chemin : un mur au bord du brouillard pour gagner de la place
+    if(!RULES.fog)return false;const edge=[];
+    for(let c=0;c<CFG.cols;c++)for(let r=0;r<CFG.rows;r++){if(!canBuildCell(c,r))continue;let u=0;
+      for(let dc=-1;dc<=1;dc++)for(let dr=-1;dr<=1;dr++){const nc=c+dc,nr=r+dr;if(nc>=0&&nr>=0&&nc<CFG.cols&&nr<CFG.rows&&!S.revealed[key(nc,nr)])u++}
+      if(u>=2)edge.push({c,r,u})}
+    edge.sort((a,b)=>b.u-a.u);for(const e of edge.slice(0,4).sort(()=>Math.random()-.5))if(testPlacement([[e.c,e.r]]))return place("wall",[[e.c,e.r]]);
+    return false}
+  good.sort((a,b)=>b.g-a.g);
+  const pick=Math.random()<K?good[0]:good[Math.floor(Math.random()*good.length)];   // pas toujours le meilleur mur
+  return place("wall",[pick.cell]);
+}
+function aiLighthouse(K){const rad=TOWERS.lighthouse.vision,rk=new Set(S.route.map(p=>key(p[0],p[1]))),sc=[];
+  for(let c=0;c<CFG.cols;c++)for(let r=0;r<CFG.rows;r++){if(!canBuildCell(c,r))continue;let s=0;const n=Math.ceil(rad);
+    for(let dc=-n;dc<=n;dc++)for(let dr=-n;dr<=n;dr++){const nc=c+dc,nr=r+dr;if(nc<0||nr<0||nc>=CFG.cols||nr>=CFG.rows||dc*dc+dr*dr>rad*rad)continue;const k=key(nc,nr);if(!S.revealed[k])s+=rk.has(k)?3:1}
+    if(s>0)sc.push({c,r,s})}
+  sc.sort((a,b)=>b.s-a.s);const top=sc.slice(0,1+Math.round((1-K)*4));
+  for(const p of top.sort(()=>Math.random()-.5))if(testPlacement([[p.c,p.r]])&&place("lighthouse",[[p.c,p.r]]))return true;return false}
+function aiTower(type,st,K){
+  if(type==="lighthouse")return aiLighthouse(K);
+  const T=TOWERS[type],range=T.range*(1+augTowerBonus(type,"range")/100),minR=T.minRange||0,R=RULES.fog?S.route.filter(p=>S.revealed[key(p[0],p[1])]):S.route;
+  if(!R.length)return false;
+  let anchor=null;
+  if(S.ai.panic>0)anchor=R[Math.floor(R.length*.92)];
+  else if(st.anchor==="cp")anchor=S.cp;
+  else if(typeof st.anchor==="number")anchor=R[Math.floor(st.anchor*(R.length-1))];
+  const scored=[];
+  for(let c=0;c<CFG.cols;c++)for(let r=0;r<CFG.rows;r++){
+    const onWall=S.grid[key(c,r)]===2;if(!onWall&&!canBuildCell(c,r))continue;
+    let cov=0;for(const [pc,pr] of R){const d=dist(c,r,pc,pr);if(d<=range&&d>=minR)cov++}
+    if(!cov)continue;
+    let s=cov;if(anchor)s-=dist(c,r,anchor[0],anchor[1])*.8;
+    if(st.cluster)for(const t of S.towers)if(Math.max(Math.abs(t.c-c),Math.abs(t.r-r))<=2)s+=st.cluster;
+    scored.push({c,r,s,onWall})}
+  if(!scored.length)return false;
+  scored.sort((a,b)=>b.s-a.s);
+  let order;
+  if(Math.random()<.12*(1-K)){order=[scored[Math.floor(Math.random()*scored.length)]]}   // placement franchement mauvais
+  else{const top=Math.min(scored.length,1+Math.round((1-K)*12));const i=Math.floor(Math.random()*Math.random()*top);order=[scored[i],...scored.slice(0,6)]}
+  for(const p of order){if(p.onWall||testPlacement([[p.c,p.r]])){if(place(type,[[p.c,p.r]]))return true}}
+  return false;
+}
+function aiPickAug(offer){
+  const st=AI_STYLES[S.ai.style],K=aiSkill();const count=t=>S.towers.filter(x=>x.type===t).length;
+  const RS={Common:10,Rare:20,Epic:35,Legendary:50};
+  let best=offer[0],bs=-Infinity;
+  for(const a of offer){let s=RS[a.r]||10;const tw=a.tw?TOWERID[a.tw]:null;
+    if(a.e==="UnlockTier")s=25+count(tw)*10+(st.mix[tw]||0)*4;
+    else if(a.e==="TowerStat")s+=tw?count(tw)*4+(st.mix[tw]||0)*2:S.towers.length*2;
+    else if(a.e==="GoldInstant")s+=G.wave<6?12:0;
+    else if(a.e==="HeartHeal")s+=S.heart<30?20:-5;
+    s+=Math.random()*(5+30*(1-K));if(s>bs){bs=s;best=a}}
+  return best;
+}
+
+// ================= Rendu =================
+const cv=$("cv"),mainCtx=cv.getContext("2d"),mini=$("mini"),miniCtx=mini.getContext("2d");
+let ctx=mainCtx,CS=30,MAINCS=30,MINICS=12;
+function resize(){const dpr=window.devicePixelRatio||1;const board=cv.parentElement;let w;
+  cv.style.width="";
+  if(document.body.classList.contains("app")){w=Math.floor(Math.max(200,Math.min(document.querySelector(".layout").clientHeight,innerWidth*.5)));board.style.width="";cv.style.width=w+"px"}
+  else if(innerWidth>=1000){const top=board.getBoundingClientRect().top,below=$("buildbar").offsetHeight+document.querySelector(".help").offsetHeight+30;
+    w=Math.floor(Math.max(360,Math.min(innerHeight-top-below,innerWidth*.42,1300)));board.style.width=w+"px";$("buildbar").classList.toggle("narrow",w<640)}
+  else{board.style.width="";w=Math.min(720,board.clientWidth)}MAINCS=w/CFG.cols;cv.width=Math.round(w*dpr);cv.height=Math.round(w*dpr);cv.style.height=w+"px";mainCtx.setTransform(dpr,0,0,dpr,0,0);
+  const colW=mini.parentElement.clientWidth-24,mw=document.body.classList.contains("app")?Math.max(110,Math.min(document.querySelector(".layout").clientHeight-150,document.querySelector(".side").clientWidth*.5)):innerWidth>=1000?Math.max(200,Math.min(colW,innerHeight-mini.getBoundingClientRect().top-$("sendBox").offsetHeight-120)):Math.min(320,Math.max(120,colW));MINICS=mw/CFG.cols;mini.width=Math.round(mw*dpr);mini.height=Math.round(mw*dpr);mini.style.height=mw+"px";mini.style.width=mw+"px";miniCtx.setTransform(dpr,0,0,dpr,0,0)}
+window.addEventListener("resize",()=>{resize();resize()});
+const px=c=>(c+.5)*CS;
+function renderBoard(g,cs,B,main){ctx=g;CS=cs;withBoard(B,()=>draw(main))}
+// ---- Visuels des constructions ----
+function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function poly(g,n,rad,rot){g.beginPath();for(let i=0;i<n;i++){const a=rot+i*2*Math.PI/n;g[i?"lineTo":"moveTo"](Math.cos(a)*rad,Math.sin(a)*rad)}g.closePath()}
+function diamond(g,len,wid){g.beginPath();g.moveTo(0,-len);g.lineTo(wid,0);g.lineTo(0,len);g.lineTo(-wid,0);g.closePath()}
+function drawRock(c,r){const x=c*CS,y=r*CS;ctx.fillStyle="#2c3036";rrect(ctx,x+2,y+2,CS-4,CS-4,CS*.3);ctx.fill();ctx.fillStyle="#383d45";rrect(ctx,x+CS*.22,y+CS*.18,CS*.42,CS*.3,CS*.15);ctx.fill()}
+function drawWall(g,c,r,s,isWall){const x=c*s,y=r*s,i=s*.1;let x0=x+i,y0=y+i,x1=x+s-i,y1=y+s-i;
+  if(isWall(-1,0))x0=x;if(isWall(1,0))x1=x+s;if(isWall(0,-1))y0=y;if(isWall(0,1))y1=y+s;
+  g.fillStyle="#4a4f57";g.fillRect(x0,y0+s*.08,x1-x0,y1-y0-s*.08);
+  g.fillStyle="#9aa1ab";g.fillRect(x0,y0,x1-x0,y1-y0-s*.12);
+  g.strokeStyle="#6b717b";g.lineWidth=Math.max(1,s*.04);g.beginPath();
+  const my=y0+(y1-y0-s*.12)/2;g.moveTo(x0,my);g.lineTo(x1,my);
+  g.moveTo(x+s*.5,y0);g.lineTo(x+s*.5,my);g.moveTo(x+s*.25,my);g.lineTo(x+s*.25,y1-s*.12);g.moveTo(x+s*.75,my);g.lineTo(x+s*.75,y1-s*.12);g.stroke()}
+function drawTowerShape(g,type,x,y,s,ang,lvl,t){const T=TOWERS[type];
+  g.fillStyle="#262c35";g.strokeStyle=T.color;g.lineWidth=Math.max(1,s*.05);rrect(g,x-s*.45,y-s*.45,s*.9,s*.9,s*.16);g.fill();g.globalAlpha*=.55;g.stroke();g.globalAlpha/=.55;
+  g.save();g.translate(x,y);
+  if(type==="archer"){
+    g.fillStyle="#6b4a26";poly(g,8,s*.33,Math.PI/8);g.fill();g.fillStyle="#8a6234";poly(g,8,s*.24,Math.PI/8);g.fill();
+    g.rotate(ang);g.strokeStyle=T.color;g.lineWidth=s*.08;g.lineCap="round";g.beginPath();g.arc(-s*.04,0,s*.25,-1.15,1.15);g.stroke();
+    g.strokeStyle="#f3e2c0";g.lineWidth=s*.035;g.beginPath();g.moveTo(-s*.16,0);g.lineTo(s*.3,0);g.stroke();
+    g.fillStyle="#f3e2c0";g.beginPath();g.moveTo(s*.4,0);g.lineTo(s*.27,-s*.08);g.lineTo(s*.27,s*.08);g.fill();g.lineCap="butt";
+  }else if(type==="bomb"){
+    g.fillStyle="#3d434c";g.beginPath();g.arc(0,0,s*.35,0,7);g.fill();
+    g.rotate(ang);g.fillStyle="#16191d";rrect(g,0,-s*.13,s*.4,s*.26,s*.05);g.fill();
+    g.fillStyle=T.color;g.beginPath();g.arc(0,0,s*.2,0,7);g.fill();
+    g.fillStyle="#ffd27a";g.beginPath();g.arc(-s*.07,-s*.07,s*.06,0,7);g.fill();
+  }else if(type==="lighthouse"){
+    g.fillStyle="#3a3424";g.beginPath();g.arc(0,0,s*.34,0,7);g.fill();
+    g.fillStyle="rgba(242,208,107,.28)";g.beginPath();g.arc(0,-s*.2,s*.24,0,7);g.fill();
+    g.fillStyle="#e9e2cf";g.beginPath();g.moveTo(-s*.13,s*.27);g.lineTo(s*.13,s*.27);g.lineTo(s*.07,-s*.16);g.lineTo(-s*.07,-s*.16);g.closePath();g.fill();
+    g.fillStyle="#c9453a";g.fillRect(-s*.11,s*.02,s*.22,s*.07);g.fillStyle=T.color;g.beginPath();g.arc(0,-s*.21,s*.08,0,7);g.fill();
+  }else if(type==="ice"){
+    g.fillStyle="#1f4152";poly(g,6,s*.37,Math.PI/6);g.fill();
+    for(let k=0;k<3;k++){g.save();g.rotate(k*Math.PI/3);g.fillStyle=k?"#a9e4f7":T.color;diamond(g,s*.32,s*.08);g.fill();g.restore()}
+    g.fillStyle="#ffffff";g.beginPath();g.arc(0,0,s*.07,0,7);g.fill();
+  }else{
+    let charge=0;if(t&&t.beams.length)charge=Math.min(1,Math.max(...t.beams.map(b=>b.t))/tstat(t,"cd"));
+    g.fillStyle="#33264a";g.save();g.rotate(Math.PI/4);g.fillRect(-s*.27,-s*.27,s*.54,s*.54);g.restore();
+    if(charge>0){g.fillStyle=`rgba(200,150,255,${.15+.35*charge})`;g.beginPath();g.arc(0,0,s*(.25+.15*charge),0,7);g.fill()}
+    const gr=g.createRadialGradient(-s*.05,-s*.07,1,0,0,s*.24);gr.addColorStop(0,"#ffffff");gr.addColorStop(.45,T.color);gr.addColorStop(1,"#4b2a7a");
+    g.fillStyle=gr;diamond(g,s*.26,s*.16);g.fill();
+  }
+  g.restore();
+  if(lvl>=0)for(let i=0;i<3;i++){g.fillStyle=i<lvl?"#f2c14e":"#11151a";g.beginPath();g.arc(x+(i-1)*s*.2,y+s*.38,s*.065,0,7);g.fill()}
+}
+function draw(main){
+  const {cols,rows}=CFG; const mine=S===P&&main&&G.view===0;
+  const V=RULES.fog?visFn():null, seen=(x,y)=>!V||V(key(Math.min(cols-1,Math.max(0,Math.round(x))),Math.min(rows-1,Math.max(0,Math.round(y)))));
+  ctx.fillStyle=S.isAI?"#1f1c1a":"#1a1f26";ctx.fillRect(0,0,cols*CS,rows*CS);
+  ctx.fillStyle="rgba(255,255,255,.022)";for(let c=0;c<cols;c++)for(let r=0;r<rows;r++)if((c+r)%2)ctx.fillRect(c*CS,r*CS,CS,CS);
+  if(CS>14){ctx.strokeStyle="rgba(255,255,255,.04)";ctx.lineWidth=1;
+    for(let c=0;c<=cols;c++){ctx.beginPath();ctx.moveTo(c*CS,0);ctx.lineTo(c*CS,rows*CS);ctx.stroke()}
+    for(let r=0;r<=rows;r++){ctx.beginPath();ctx.moveTo(0,r*CS);ctx.lineTo(cols*CS,r*CS);ctx.stroke()}}
+  ctx.fillStyle="rgba(229,83,75,.16)";for(const k of S.reserved){ctx.fillRect((k%cols)*CS,((k/cols)|0)*CS,CS,CS)}
+  if(RULES.terrain)for(let k=0;k<cols*rows;k++){const z=S.terrain[k];if(!z)continue;const c=k%cols,r=(k/cols)|0;
+    ctx.fillStyle=["","#3f4b2b","#8fcbe6","#c4492a"][z];ctx.globalAlpha=z===2?.4:z===3?.6+.25*Math.sin(NOW*3+c*1.3+r):.75;ctx.fillRect(c*CS,r*CS,CS,CS);ctx.globalAlpha=1;
+    if(CS>14){ctx.fillStyle=["","#66753f","#e6f6ff","#ffb04a"][z];for(let i=0;i<3;i++)ctx.fillRect(c*CS+CS*(.12+.3*i),r*CS+CS*(.2+.25*((i+c+r)%3)),CS*.18,CS*.08)}}
+  for(let k=0;k<S.grid.length;k++){const v=S.grid[k];if(!v||v===3)continue;const c=k%cols,r=(k/cols)|0;
+    if(v===1)drawRock(c,r);
+    if(v===2)drawWall(ctx,c,r,CS,(dc,dr)=>{const nc=c+dc,nr=r+dr;return nc>=0&&nr>=0&&nc<cols&&nr<rows&&S.grid[key(nc,nr)]===2})}
+  if(mine&&S.selected&&S.selected.wall){ctx.strokeStyle="#58c4dc";ctx.lineWidth=2;ctx.strokeRect(S.selected.c*CS+1,S.selected.r*CS+1,CS-2,CS-2)}
+  const pv=mine?previewRoute():null;
+  drawPath(S.route,S.isAI?"rgba(150,85,45,.95)":"rgba(45,85,170,.95)",false,1.2);
+  if(pv&&!sameRoute(pv,S.route))drawPath(pv,"rgba(110,245,190,.9)",true,.8);
+  {const hx=px(S.heartC[0]),hy=px(S.heartC[1]),pulse=1+.06*Math.sin(NOW*3);
+   if(!S.dead){const gl=ctx.createRadialGradient(hx,hy,CS*.2,hx,hy,CS*1.4);gl.addColorStop(0,"rgba(229,83,75,.45)");gl.addColorStop(1,"rgba(229,83,75,0)");ctx.fillStyle=gl;ctx.beginPath();ctx.arc(hx,hy,CS*1.4,0,7);ctx.fill()}
+   ctx.save();ctx.translate(hx,hy);ctx.scale(pulse,pulse);const cg=ctx.createLinearGradient(0,-CS*.7,0,CS*.7);cg.addColorStop(0,S.dead?"#6b3a37":"#ff8a7a");cg.addColorStop(1,S.dead?"#3d2422":"#b8322b");
+   ctx.fillStyle=cg;ctx.beginPath();ctx.moveTo(0,-CS*.72);ctx.lineTo(CS*.55,0);ctx.lineTo(0,CS*.72);ctx.lineTo(-CS*.55,0);ctx.closePath();ctx.fill();ctx.strokeStyle="rgba(255,220,210,.5)";ctx.lineWidth=1;ctx.stroke();ctx.restore()}
+  ctx.fillStyle="#fff";ctx.font=`700 ${CS*.45}px Chakra Petch, sans-serif`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(S.heart,px(S.heartC[0]),px(S.heartC[1]));
+  {const fx=px(S.cp[0]),fy=px(S.cp[1]);ctx.fillStyle="rgba(242,193,78,.18)";ctx.beginPath();ctx.ellipse(fx,fy+CS*.3,CS*.35,CS*.12,0,0,7);ctx.fill();
+   ctx.strokeStyle="#cfd3da";ctx.lineWidth=Math.max(1,CS*.05);ctx.beginPath();ctx.moveTo(fx-CS*.12,fy+CS*.32);ctx.lineTo(fx-CS*.12,fy-CS*.38);ctx.stroke();
+   const wv=Math.sin(NOW*4)*CS*.04;ctx.fillStyle="#f2c14e";ctx.beginPath();ctx.moveTo(fx-CS*.12,fy-CS*.38);ctx.quadraticCurveTo(fx+CS*.1,fy-CS*.32+wv,fx+CS*.3,fy-CS*.28);ctx.quadraticCurveTo(fx+CS*.1,fy-CS*.18-wv,fx-CS*.12,fy-CS*.12);ctx.fill()}
+  {const sx=px(S.spawn[0]),sy=px(S.spawn[1]);const sg=ctx.createRadialGradient(sx,sy,1,sx,sy,CS*.48);sg.addColorStop(0,"#d6a8ff");sg.addColorStop(.5,"#5b2d8c");sg.addColorStop(1,"rgba(40,20,60,0)");
+   ctx.fillStyle=sg;ctx.beginPath();ctx.arc(sx,sy,CS*.48,0,7);ctx.fill();ctx.strokeStyle="rgba(214,168,255,.8)";ctx.lineWidth=1.5;ctx.setLineDash([CS*.12,CS*.1]);ctx.lineDashOffset=-NOW*CS*.6;ctx.beginPath();ctx.arc(sx,sy,CS*.38,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0}
+  for(const z of S.zones){ctx.fillStyle="rgba(255,120,50,.18)";ctx.beginPath();ctx.arc(px(z.x),px(z.y),z.r*CS,0,7);ctx.fill()}
+  for(const t of S.towers){
+    if(mine&&t===S.selected){ctx.fillStyle="rgba(88,196,220,.08)";ctx.strokeStyle="rgba(88,196,220,.6)";ctx.lineWidth=1;ctx.beginPath();ctx.arc(px(t.c),px(t.r),tstat(t,"range")*CS,0,7);ctx.fill();ctx.stroke()}
+    drawTowerShape(ctx,t.type,px(t.c),px(t.r),CS,t.ang,t.choices.length,t);
+    if(t.disabled>0){ctx.fillStyle="rgba(140,100,230,.5)";ctx.fillRect(t.c*CS+2,t.r*CS+2,CS-4,CS-4);if(CS>14){ctx.fillStyle="#fff";ctx.font=`700 ${CS*.38}px Inter, sans-serif`;ctx.fillText(Math.ceil(t.disabled),px(t.c),px(t.r))}}
+    if(t.type==="laser")for(const b of t.beams){if(!seen(b.e.x,b.e.y))continue;const ratio=Math.min(1,b.t/tstat(t,"cd"));ctx.strokeStyle=`rgba(${Math.round(90+165*ratio)},${Math.round(140-80*ratio)},255,.9)`;ctx.lineWidth=1+ratio*4*(CS/30);ctx.beginPath();ctx.moveTo(px(t.c),px(t.r));ctx.lineTo(px(b.e.x),px(b.e.y));ctx.stroke()}}
+  for(const e of S.enemies){if(!seen(e.x,e.y))continue;const d=e.def,x=px(e.x),y=px(e.y),R=CS*d.size*(e.boss?1.7:1);
+    ctx.globalAlpha=e.spectral?.3:1;drawGolem(e,x,y,R);ctx.globalAlpha=1;
+    if(e.spectral){ctx.strokeStyle="rgba(190,205,255,.7)";ctx.lineWidth=1.5;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.stroke();ctx.setLineDash([])}
+    if(e.stun>0){ctx.strokeStyle="#ffe066";ctx.lineWidth=2;ctx.stroke()}
+    if(e.boss){ctx.strokeStyle="#f2c14e";ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,R+3,0,7);ctx.stroke()}
+    if(e.shield>0){ctx.fillStyle="#7d746a";rrect(ctx,x-R*.85,y-R*1.6,R*1.7,R*.95,R*.22);ctx.fill();ctx.fillStyle="#a39888";ctx.fillRect(x-R*.6,y-R*1.48,R*.55,R*.2)}
+    if(e.burn>0){ctx.strokeStyle="#ff7a3c";ctx.lineWidth=1.5;ctx.stroke()}
+    if(CS>14){const w=CS*.8*(e.boss?1.5:1),bx=x-w/2,by=y-R*(e.maxShield>0?1.7:1)-7; ctx.fillStyle="#000a";ctx.fillRect(bx,by,w,4);ctx.fillStyle="#e5534b";ctx.fillRect(bx,by,w*Math.max(0,e.hp/e.maxHp),4);
+      if(d.armor>0){const s=1-d.armor,f=e.hp/e.maxHp;if(f>s){ctx.fillStyle="#f2c14e";for(let i=bx+w*s;i<bx+w*f;i+=3)ctx.fillRect(i,by,1.5,4)}}
+      if(e.maxShield>0){ctx.fillStyle="#000a";ctx.fillRect(bx,by-5,w,4);ctx.fillStyle="#c9bfae";ctx.fillRect(bx,by-5,w*e.shield/e.maxShield,4)}
+      if(e.stacks>0){ctx.fillStyle="#6fc8e8";for(let i=0;i<e.stacks;i++)ctx.fillRect(bx+i*(w/4),by+5,w/4-1,2)}}}
+  for(const p of S.projs){if(!seen(p.x,p.y))continue;const ty=p.tower.type,a=Math.atan2(p.ty-p.y,p.tx-p.x),k=CS/30;ctx.save();ctx.translate(px(p.x),px(p.y));ctx.rotate(a);
+    if(ty==="archer"){ctx.strokeStyle="#f3e2c0";ctx.lineWidth=1.6*k;ctx.beginPath();ctx.moveTo(-7*k,0);ctx.lineTo(5*k,0);ctx.stroke();ctx.fillStyle="#d9a441";ctx.beginPath();ctx.moveTo(7*k,0);ctx.lineTo(3*k,-2.5*k);ctx.lineTo(3*k,2.5*k);ctx.fill()}
+    else if(ty==="bomb"){ctx.fillStyle="rgba(0,0,0,.3)";ctx.beginPath();ctx.ellipse(0,5*k,4*k,1.6*k,0,0,7);ctx.fill();ctx.fillStyle="#2a2d33";ctx.beginPath();ctx.arc(0,0,4.5*k,0,7);ctx.fill();ctx.fillStyle="#ffb04a";ctx.beginPath();ctx.arc(-3.5*k,-3*k,1.6*k*(1+.4*Math.sin(NOW*30)),0,7);ctx.fill()}
+    else{ctx.fillStyle="#cdf1ff";ctx.beginPath();ctx.moveTo(6*k,0);ctx.lineTo(0,-2.4*k);ctx.lineTo(-5*k,0);ctx.lineTo(0,2.4*k);ctx.closePath();ctx.fill()}
+    ctx.restore()}
+  for(const f of S.fx){if(!seen(f.x,f.y))continue;if(f.debris){const k=Math.max(0,f.t)/.5;ctx.fillStyle=f.col;ctx.globalAlpha=k;for(let i=0;i<6;i++){const a=i*1.047+f.a,dd=(1-k)*CS*.7;ctx.fillRect(px(f.x)+Math.cos(a)*dd-CS*.05,px(f.y)+Math.sin(a)*dd-CS*.05+(1-k)*(1-k)*CS*.4,CS*.1,CS*.1)}ctx.globalAlpha=1;continue}
+    if(f.ring){ctx.fillStyle=f.col;ctx.globalAlpha=Math.min(.22,f.t*.7);ctx.beginPath();ctx.arc(px(f.x),px(f.y),f.ring*CS*(1.1-Math.min(1,f.t*2)*.3),0,7);ctx.fill();ctx.strokeStyle=f.col;ctx.globalAlpha=Math.min(1,f.t*3);ctx.lineWidth=2;ctx.beginPath();ctx.arc(px(f.x),px(f.y),f.ring*CS,0,7);ctx.stroke();ctx.globalAlpha=1}
+    if(f.txt&&CS>14){ctx.fillStyle=f.col||"#f2c14e";ctx.font=`600 ${CS*.38}px Inter, sans-serif`;ctx.fillText(f.txt,px(f.x),px(f.y))}}
+  for(const h of S.haste){ctx.fillStyle="rgba(255,214,90,.14)";ctx.strokeStyle="rgba(255,214,90,.75)";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(px(h.c),px(h.r),CFG.hasteRadius*CS,0,7);ctx.fill();ctx.stroke()}
+  if(RULES.fog){const vis=visFn();ctx.fillStyle=S.isAI?"#0e0c0b":"#0a0c0f";
+    for(let k=0;k<cols*rows;k++)if(!vis(k))ctx.fillRect((k%cols)*CS,((k/cols)|0)*CS,CS+.6,CS+.6);
+    if(S===A)for(const w of G.wards){ctx.strokeStyle="rgba(242,208,107,.7)";ctx.lineWidth=1.5;ctx.setLineDash([5,5]);ctx.beginPath();ctx.arc(px(w.c),px(w.r),CFG.wardRadius*CS,0,7);ctx.stroke();ctx.setLineDash([]);
+      if(CS>14){ctx.fillStyle="#f2d06b";ctx.font=`600 ${CS*.4}px Inter, sans-serif`;ctx.fillText("Éclaireur",px(w.c),px(w.r))}}}
+  if(S===A&&G.target&&G.thover){const rad=G.target==="scout"?CFG.wardRadius:G.target==="stun"?CFG.stunRadius:CFG.hasteRadius;ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.beginPath();ctx.arc(px(G.thover[0]),px(G.thover[1]),rad*CS,0,7);ctx.stroke();ctx.setLineDash([])}
+  if(mine&&S.building&&S.hover){const cells=S.drag?S.drag.cells:[S.hover];
+    const onWall=S.building!=="wall"&&!S.drag&&S.grid[key(...S.hover)]===2;const ok=onWall||(pv!==null&&cells.every(([c,r])=>canBuildCell(c,r)));
+    for(const [c,r] of cells){ctx.fillStyle=ok?"rgba(87,194,122,.35)":"rgba(229,83,75,.4)";ctx.fillRect(c*CS,r*CS,CS,CS)}
+    if(S.building!=="wall"){const T=TOWERS[S.building];const [c,r]=S.hover;ctx.globalAlpha=.65;drawTowerShape(ctx,S.building,px(c),px(r),CS,-Math.PI/2,-1);ctx.globalAlpha=1;ctx.strokeStyle="rgba(255,255,255,.5)";ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(px(c),px(r),T.range*(1+augTowerBonus(S.building,"range")/100)*CS,0,7);ctx.stroke();ctx.setLineDash([])}}
+  if(S.dead){ctx.fillStyle="rgba(10,10,12,.55)";ctx.fillRect(0,0,cols*CS,rows*CS);ctx.fillStyle="#fff";ctx.font=`700 ${CS*1.4}px Chakra Petch, sans-serif`;ctx.fillText("ÉLIMINÉ",cols*CS/2,rows*CS/2)}
+}
+function sameRoute(a,b){if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i][0]!==b[i][0]||a[i][1]!==b[i][1])return false;return true}
+// Ce que le joueur voit d'un plateau : le sien = cases révélées ; l'adversaire = bande du bas + zones d'éclaireur
+function visFn(){if(S===P)return k=>P.revealed[k];const band=CFG.rows-CFG.fogBand;
+  return k=>{const r=(k/CFG.cols)|0;if(r>=band)return 1;const c=k%CFG.cols;for(const w of G.wards)if((c-w.c)**2+(r-w.r)**2<=CFG.wardRadius**2)return 1;return 0}}
+// Golem stylisé : ombre, corps de pierre, épaules, yeux lumineux tournés vers sa direction, petite marche
+function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;const m=v=>Math.max(0,Math.min(255,Math.round(f<0?v*(1+f):v+(255-v)*f)));return`rgb(${m(r)},${m(g)},${m(b)})`}
+function drawGolem(e,x,y,R){const d=e.def,id=d.id;if(e.seed==null)e.seed=Math.random()*6;
+  const moving=e.frozen<=0&&e.stun<=0,bob=moving?Math.sin(NOW*9+e.seed)*R*.08:0;
+  let hx=0,hy=1;const np=e.path[e.idx];if(np){const dx=np[0]-e.x,dy=np[1]-e.y,l=Math.hypot(dx,dy);if(l>.01){hx=dx/l;hy=dy/l}}
+  const base=e.frozen>0?"#bfeaff":d.color,w=R*(id==="runner"?1.5:id==="chest"||id==="tank"?2.05:1.8),h=R*(id==="runner"?1.55:1.7);
+  ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(x,y+R*.85,w*.5,R*.28,0,0,7);ctx.fill();
+  if(id==="runner"&&moving){ctx.strokeStyle="rgba(232,220,90,.45)";ctx.lineWidth=Math.max(1,R*.12);for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(x-hx*R*1.1+i*hy*R*.4,y-hy*R*1.1-i*hx*R*.4);ctx.lineTo(x-hx*R*1.9+i*hy*R*.4,y-hy*R*1.9-i*hx*R*.4);ctx.stroke()}}
+  if(id==="spectre"){const sg=ctx.createRadialGradient(x,y,R*.3,x,y,R*1.6);sg.addColorStop(0,"rgba(169,184,255,.35)");sg.addColorStop(1,"rgba(169,184,255,0)");ctx.fillStyle=sg;ctx.beginPath();ctx.arc(x,y,R*1.6,0,7);ctx.fill()}
+  const by=y+bob;
+  ctx.fillStyle=shade(base,-.35);rrect(ctx,x-w/2,by-h/2+R*.12,w,h,R*.35);ctx.fill();
+  ctx.fillStyle=base;rrect(ctx,x-w/2,by-h/2,w,h-R*.12,R*.35);ctx.fill();
+  ctx.fillStyle=shade(base,.25);rrect(ctx,x-w/2+R*.18,by-h/2+R*.12,w-R*.36,R*.32,R*.15);ctx.fill();
+  if(id==="chest"||id==="tank"){ctx.fillStyle=shade(base,-.2);ctx.beginPath();ctx.arc(x-w/2,by-R*.2,R*.42,0,7);ctx.arc(x+w/2,by-R*.2,R*.42,0,7);ctx.fill()}
+  if(id==="chest"&&e.hp>e.maxHp*(1-d.armor)){ctx.fillStyle="rgba(242,193,78,.85)";for(let i=0;i<3;i++)ctx.fillRect(x-w*.32+i*w*.24,by+R*.05,w*.12,R*.45)}
+  ctx.strokeStyle="rgba(0,0,0,.25)";ctx.lineWidth=Math.max(1,R*.07);ctx.beginPath();ctx.moveTo(x-w*.15,by-R*.1);ctx.lineTo(x+w*.05,by+R*.25);ctx.lineTo(x-w*.05,by+R*.5);ctx.stroke();
+  const ex=hx*R*.35,ey=Math.min(0,hy)*R*.2-R*.25,eg=id==="spectre"?"#e9edff":e.frozen>0?"#4aa7d8":"#ffdd8a";
+  ctx.fillStyle=eg;ctx.beginPath();ctx.arc(x+ex-R*.32,by+ey,R*.14,0,7);ctx.arc(x+ex+R*.32,by+ey,R*.14,0,7);ctx.fill();
+  if(e.frozen>0){ctx.strokeStyle="rgba(230,248,255,.9)";ctx.lineWidth=1;rrect(ctx,x-w/2-1,by-h/2-1,w+2,h+2,R*.35);ctx.stroke()}}
+function drawPath(p,col,dash=true,wk=1){if(!p||p.length<2)return;ctx.strokeStyle=col;ctx.lineWidth=Math.max(1.5,4*wk*CS/30);ctx.lineJoin="round";ctx.setLineDash(dash?[8*CS/30,6*CS/30]:[]);ctx.beginPath();ctx.moveTo(px(p[0][0]),px(p[0][1]));for(const q of p)ctx.lineTo(px(q[0]),px(q[1]));ctx.stroke();ctx.setLineDash([])}
+let _pv={key:"",route:null};
+function previewRoute(){
+  if(!S.building||!S.hover)return null;
+  const cells=(S.drag?S.drag.cells:[S.hover]).filter(([c,r])=>canBuildCell(c,r));
+  if(!cells.length)return null;
+  const k=S.building+"|"+cells.map(x=>x.join(",")).join(";")+"|"+S.towers.length+"|"+S.enemies.length+"|"+S.grid.reduce((a,v,i)=>v?a+i:a,0);
+  if(_pv.key!==k){_pv={key:k,route:testPlacement(cells)}}
+  return _pv.route;
+}
+
+// ================= Entrées (toujours sur ton plateau) =================
+function cellAt(ev){const r=cv.getBoundingClientRect();const x=(ev.clientX-r.left)/r.width*CFG.cols,y=(ev.clientY-r.top)/r.height*CFG.rows;return[Math.floor(x),Math.floor(y)]}
+function lineCells(a,b){const out=[];let [x0,y0]=a;const [x1,y1]=b;const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let err=dx+dy;for(;;){out.push([x0,y0]);if(x0===x1&&y0===y1)break;const e2=2*err;if(e2>=dy){err+=dy;x0+=sx}if(e2<=dx){err+=dx;y0+=sy}}return out}
+cv.addEventListener("pointermove",ev=>{if(G.view!==0){G.thover=cellAt(ev);return}P.hover=cellAt(ev);if(P.drag){const last=P.drag.cells[P.drag.cells.length-1];if(last[0]!==P.hover[0]||last[1]!==P.hover[1]){for(const c of lineCells(last,P.hover).slice(1)){const i=P.drag.cells.findIndex(x=>x[0]===c[0]&&x[1]===c[1]);if(i>=0)P.drag.cells.length=i+1;else P.drag.cells.push(c)}}}});
+cv.addEventListener("pointerleave",ev=>{if(ev.pointerType==="mouse")P.hover=null});
+cv.addEventListener("contextmenu",ev=>{ev.preventDefault();
+  if(P.building||G.target){if(G.target){G.target=null;setView(G.view)}else cancelBuild();return}
+  if(G.view!==0||G.over||P.dead)return;const [c,r]=cellAt(ev);
+  const t=P.towers.find(t=>t.c===c&&t.r===r),k=key(c,r);
+  if(t){const g=Math.round(t.spent*CFG.sellRefund);sellTower(t);P.fx.push({x:c,y:r,t:.9,txt:"+"+g});log(`${TOWERS[t.type].name} vendu : +${g} or.`)}
+  else if(P.grid[k]===2){if(P.selected&&P.selected.wall&&P.selected.c===c&&P.selected.r===r)P.selected=null;const g=Math.round(WALL.cost*CFG.sellRefund);sellWall({wall:true,c,r});P.fx.push({x:c,y:r,t:.9,txt:"+"+g})}});
+cv.addEventListener("pointerdown",ev=>{if(ev.button!==0||G.over||P.dead)return;
+  if(G.view!==0){if(G.target&&A){const [c,r]=cellAt(ev);if(ev.pointerType!=="mouse"&&(!G.thover||G.thover[0]!==c||G.thover[1]!==r)){G.thover=[c,r];return}castTarget(G.target,c,r);G.target=null;setView(1);refreshAll()}return}const cell=cellAt(ev);P.hover=cell;
+  if(P.building){if(P.building==="wall"){P.drag={cells:[cell]};cv.setPointerCapture(ev.pointerId)}
+    else if(ev.pointerType!=="mouse"&&(!P.armed||P.armed[0]!==cell[0]||P.armed[1]!==cell[1])){P.armed=cell}
+    else{P.armed=null;place(P.building,[cell])}return}
+  const t=P.towers.find(t=>t.c===cell[0]&&t.r===cell[1]);P.selected=t||(P.grid[key(...cell)]===2?{wall:true,c:cell[0],r:cell[1]}:null);refreshPanel();if(P.selected&&IS_APP)setTab("tower")});
+cv.addEventListener("pointerup",()=>{if(P.drag){const cells=P.drag.cells;P.drag=null;place("wall",cells)}});
+function selectBuild(type){setView(0);P.building=P.building===type?null:type;P.selected=null;P.drag=null;refreshAll()}
+function cancelBuild(){P.building=null;P.drag=null;refreshAll()}
+function setView(v){if(!A)v=0;if(v===0)G.target=null;G.view=v;P.hover=null;P.drag=null;$("viewBanner").hidden=v===0;
+  $("viewBanner").querySelector("span").textContent=G.target?SPELL[G.target].txt:"Tu regardes le plateau de l'IA (lecture seule)";
+  $("oppTitle").textContent=v===0?"Plateau de l'IA":"Ton plateau";$("bView").textContent=v===0?"Voir en grand (Tab)":"Revenir chez moi (Tab)";updateTargetUI()}
+function updateTargetUI(){const on=G.target&&G.view===0;$("oppBox").style.borderColor=on?"var(--accent)":"";mini.style.cursor=on?"crosshair":"pointer";
+  if(on)$("oppTitle").textContent=`${SPELL[G.target].name} : clique sur son plateau (Échap pour annuler)`;
+  for(const [id,k] of [["bScout","scout"],["bStun","stun"],["bHaste","haste"]])$(id).classList.toggle("on",G.target===k)}
+function setTime(v){if(G)G.timeScale=v;["tPause","tPlay","tFast","tFast3"].forEach((id,i)=>$(id).classList.toggle("on",i===v))}
+$("tPause").onclick=()=>setTime(0);$("tPlay").onclick=()=>setTime(1);$("tFast").onclick=()=>setTime(2);$("tFast3").onclick=()=>setTime(3);
+$("bGo").onclick=()=>startWave();
+$("bMenu").onclick=()=>toggleMenu();
+$("mResume").onclick=()=>{menuOpen=false;$("ovMenu").hidden=true;$("mResume").textContent="Reprendre"};
+$("mRestart").onclick=()=>newGame();
+$("optOpp").onchange=()=>newGame();$("optStyle").onchange=()=>newGame();
+$("rTraits").onchange=e=>{RULES.traits=e.target.checked;refreshAll()};$("rInterest").onchange=e=>{RULES.interest=e.target.checked};$("rWalls").onchange=e=>{RULES.wallScale=e.target.checked;refreshAll()};$("rFog").onchange=e=>{RULES.fog=e.target.checked;refreshAll()};$("rTerrain").onchange=e=>{RULES.terrain=e.target.checked;refreshAll()};
+for(const [id,k] of [["bScout","scout"],["bStun","stun"],["bHaste","haste"]])$(id).onclick=()=>{if(P.energy<SPELL[k].cost){log("Pas assez d'énergie.");return}G.target=k;G.thover=null;updateTargetUI()};
+$("bView").onclick=()=>setView(G.view?0:1);function miniCell(ev){const r=mini.getBoundingClientRect();return[Math.max(0,Math.min(CFG.cols-1,Math.floor((ev.clientX-r.left)/r.width*CFG.cols))),Math.max(0,Math.min(CFG.rows-1,Math.floor((ev.clientY-r.top)/r.height*CFG.rows)))]}
+mini.addEventListener("pointermove",ev=>{if(G.target&&G.view===0)G.thover=miniCell(ev)});
+mini.addEventListener("pointerleave",ev=>{if(ev.pointerType==="mouse"&&G.view===0)G.thover=null});
+mini.onclick=ev=>{if(G.target&&G.view===0&&A){const [c,r]=miniCell(ev);
+    if(ev.pointerType&&ev.pointerType!=="mouse"&&(!G.thover||G.thover[0]!==c||G.thover[1]!==r)){G.thover=[c,r];return}
+    castTarget(G.target,c,r);G.target=null;G.thover=null;setView(0);refreshAll();return}
+  setView(G.view?0:1)};$("bBack").onclick=()=>setView(0);
+let resetArm=0;$("bReset").onclick=()=>{const b=$("bReset");if(!resetArm){resetArm=setTimeout(()=>{resetArm=0;b.textContent="↺ Réinitialiser";b.style.borderColor=""},3000);b.textContent="Confirmer ?";b.style.borderColor="var(--danger)";return}clearTimeout(resetArm);resetArm=0;b.textContent="↺ Réinitialiser";b.style.borderColor="";newGame()};
+$("optBacktrack").onchange=e=>{const prev=G.allowBacktrack;G.allowBacktrack=e.target.checked;
+  const routes=boards.map(B=>withBoard(B,()=>computeRoute(null)));
+  if(routes.some(r=>!r)){G.allowBacktrack=prev;e.target.checked=prev;log("Impossible : un maze actuel a besoin de ce mode.");return}
+  boards.forEach((B,i)=>withBoard(B,()=>applyRoute(routes[i])))};
+let menuOpen=false;
+function toggleMenu(){if(G.over)return;menuOpen=!menuOpen;$("menuTitle").textContent="Pause";$("menuText").textContent="";$("mResume").textContent="Reprendre";$("mResume").hidden=false;$("ovMenu").hidden=!menuOpen}
+function closeOverlays(){menuOpen=false;$("ovMenu").hidden=true;$("ovAug").hidden=true;$("mResume").hidden=false;$("mResume").textContent="Reprendre";setView(0)}
+window.addEventListener("keydown",ev=>{
+  if(ev.key==="Escape"){if(G.target){G.target=null;setView(G.view);return}if(P.building)cancelBuild();else toggleMenu();return}
+  if(ev.target.tagName==="INPUT"||ev.target.tagName==="SELECT")return;
+  if(ev.key===" "){ev.preventDefault();setTime(G.timeScale===0?1:0);return}
+  if(ev.key==="Tab"&&A){ev.preventDefault();setView(G.view?0:1);return}
+  if((ev.key==="Delete"||ev.key==="Backspace")&&P.selected){P.selected.wall?sellWall(P.selected):sellTower(P.selected);return}
+  const map={"1":"archer","2":"bomb","3":"ice","4":"laser","5":"wall","6":"lighthouse"};if(map[ev.key])selectBuild(map[ev.key]);
+});
+
+// ================= UI =================
+function buildBar(){const bar=$("buildbar");bar.innerHTML="";
+  for(const [id,T] of [...Object.entries(TOWERS),["wall",WALL]]){const b=document.createElement("button");b.className="card"+(P.building===id?" sel":"")+(P.gold<T.cost?" poor":"");
+    b.innerHTML=`<canvas width="72" height="72"></canvas><div><div class="n"></div><div class="c">${id==="wall"?withBoard(P,()=>wallCost()):T.cost} or</div><div class="k">Touche ${T.key}</div></div>`;b.querySelector(".n").textContent=T.name;b.onclick=()=>selectBuild(id);bar.appendChild(b);
+    const g=b.querySelector("canvas").getContext("2d");g.scale(2,2);
+    if(id==="wall"){drawWall(g,0,0,36,(dc,dr)=>dc===1&&dr===0);}else withBoard(P,()=>drawTowerShape(g,id,18,18,36,-Math.PI/4,-1))}
+  if(P.building){const c=document.createElement("button");c.className="card";c.style.borderColor="var(--danger)";c.innerHTML='<div><div class="n">Annuler</div><div class="k">Échap / clic droit</div></div>';c.onclick=cancelBuild;bar.appendChild(c)}}
+function refreshHud(){$("hGold").textContent=Math.floor(P.gold);$("hHeart").textContent=P.heart;$("hWave").textContent=G.wave;
+  $("hOppWrap").hidden=!A;if(A)$("hOpp").textContent=A.dead?"éliminée":A.heart;
+  const cd=G.phase==="countdown";
+  $("hPhaseL").textContent=cd?"Prochaine vague":P.waveDone?"Vague finie":"Ennemis";
+  $("hTimer").textContent=cd?(G.wave===0?"quand tu veux":Math.ceil(G.timer)+" s"):P.waveDone?(A&&!A.dead&&!A.waveDone?"l'IA se bat encore":"-"):(P.enemies.length+P.spawnQueue.length);
+  $("bGo").disabled=!cd||G.over;
+  {const ot=overtimeMult(),m=Math.floor(G.time/60),s=Math.floor(G.time%60);$("hTime").textContent=`${m}:${String(s).padStart(2,"0")}`+(ot>1.001?` · surcharge ×${ot.toFixed(1).replace(".",",")}`:"");$("hTime").style.color=ot>1.001?"var(--danger)":""}
+  $("sendBox").hidden=!A;$("bScout").hidden=!RULES.fog;
+  $("bScout").disabled=P.energy<SPELL.scout.cost;$("bStun").disabled=P.energy<SPELL.stun.cost;$("bHaste").disabled=P.energy<SPELL.haste.cost;
+  $("hEnergy").textContent=Math.floor(P.energy);$("hIncome").textContent="+"+P.income;
+  $("hIncWrap").hidden=!P.incoming.length;$("hInc").textContent=P.incoming.length;
+  if(A)$("sentInfo").textContent=(G.phase!=="countdown"?"Envois fermés pendant la vague. ":"")+(A.incoming.length?`Tu as envoyé ${A.incoming.length} troupe(s) pour sa prochaine vague.`:"");
+  {const tr=waveTrait(cd?G.wave+1:G.wave);$("hTraitWrap").hidden=!RULES.traits&&tr.id!=="boss";$("hTraitL").textContent=cd?"Trait prochaine vague":"Trait de la vague";$("hTrait").textContent=tr.name;$("hTrait").title=tr.desc}
+  $("oppBox").hidden=!A;
+  if(A){const st=AI_STYLES[A.ai.style];$("oppStyle").textContent=(G.styleHidden&&!G.over&&!A.dead)?"Style : inconnu (observe ses choix)":`Style : ${st.name}. ${st.desc}`}
+  if(A){const B=G.view===0?A:P;const walls=B.grid.reduce((n,v)=>n+(v===2?1:0),0);
+    $("oppStats").innerHTML=(B===A&&RULES.fog)?`<span>Cœur <b style="color:var(--danger)">${B.heart}</b></span><span class="muted">Or, tours, murs et ennemis cachés par le brouillard.</span>`:`<span>Cœur <b style="color:var(--danger)">${B.heart}</b></span><span>Or <b style="color:var(--gold)">${Math.floor(B.gold)}</b></span><span>Tours <b>${B.towers.length}</b></span><span>Murs <b>${walls}</b></span><span>Ennemis <b>${B.enemies.length+B.spawnQueue.length}</b></span>`}}
+function refreshAugs(){const box=$("augList");box.innerHTML="";const items=[];
+  withBoard(P,()=>{for(const id in P.aug.perm)items.push(`${augDisplay(augRow(id)).t}${P.aug.perm[id]>1?" ×"+P.aug.perm[id]:""}`);
+  for(const t of P.aug.timed)items.push(`${augDisplay(augRow(t.id)).t} (${t.left} v.)`);
+  for(const tw in P.aug.unlocked)if(P.aug.unlocked[tw])items.push(`${TOWERS[tw].name} : palier ${["","I","II","III"][P.aug.unlocked[tw]]}`)});
+  if(!items.length){box.innerHTML='<span class="muted">Aucun pour l\'instant.</span>';return}
+  for(const s of items){const c=document.createElement("span");c.className="chip";c.textContent=s;box.appendChild(c)}}
+function refreshPanel(){withBoard(P,refreshPanelInner)}
+function refreshPanelInner(){const Pn=$("panel");const t=P.selected;
+  if(!t){Pn.innerHTML='<h2>Aucune tour sélectionnée</h2><p class="muted">Clique sur une tour ou un mur posé pour voir ses infos.</p>';return}
+  if(t.wall){Pn.innerHTML=`<h2>Mur</h2><p class="muted">Bloque le passage. Pose une tour dessus pour le remplacer : le prix de revente du mur est déduit.</p><div class="row"><button class="btn" id="bSell">Vendre (${Math.round(WALL.cost*CFG.sellRefund)} or)</button></div>`;$("bSell").onclick=()=>sellWall(t);return}
+  const T=TOWERS[t.type];const rows=[];
+  if(T.noAttack){Pn.innerHTML=`<h2>${T.name}</h2><p class="muted">N'attaque pas. Révèle le brouillard dans un rayon de ${String(T.vision).replace(".",",")} cases.</p><div class="row"><button class="btn" id="bSell">Vendre (${Math.round(t.spent*CFG.sellRefund)} or)</button></div>`;$("bSell").onclick=()=>sellTower(t);return}
+  const fmt=(v,d=1)=>v.toFixed(d).replace(".",",");
+  if(t.type==="laser"){rows.push(["DPS max",fmt(tstat(t,"dmg"),0),pct(t,"dmg")]);rows.push(["Charge (s)",fmt(tstat(t,"cd")),pct(t,"spd")])}
+  else{rows.push(["Dégâts",fmt(tstat(t,"dmg"),0),pct(t,"dmg")]);rows.push(["Attaques / s",fmt(1/tstat(t,"cd"),2),pct(t,"spd")])}
+  rows.push(["Portée",fmt(tstat(t,"range")),pct(t,"range")]);
+  if(T.aoe&&t.type!=="ice")rows.push(["Zone",fmt(tstat(t,"aoe")),pct(t,"aoe")]);
+  if(T.eff)rows.push(["Durée de gel (s)",fmt(tstat(t,"eff")),pct(t,"eff")]);
+  let h=`<h2>${T.name}</h2><div class="statsgrid">`;for(const [n,v,p] of rows)h+=`<span>${n}</span><b>${v}</b><span class="bonus">${p?"+"+Math.round(p)+" %":""}</span>`;h+="</div><div class='tiers'>";
+  T.tiers.forEach((opts,i)=>{h+=`<div class="tier"><span class="lbl">${["I","II","III"][i]}</span>`;
+    opts.forEach((o,j)=>{let st="locked",txt="";
+      if(t.choices.length>i)st=t.choices[i]===j?"chosen":"notchosen";
+      else if(t.choices.length===i){if(!tierUnlocked(t.type,i)){st="locked";txt="Débloqué par augment"}else st="avail"}
+      h+=`<button class="opt ${st}" data-o="${j}" ${st==="avail"?"":"disabled"}><b>${o.n}</b>${o.d}<br>${st==="avail"?`<span class="cost">${tierCost(t,i)} or</span>`:txt}</button>`});
+    h+="</div>"});
+  h+=`</div><div class="row"><button class="btn" id="bSell">Vendre (${Math.round(t.spent*CFG.sellRefund)} or)</button></div>`;Pn.innerHTML=h;
+  Pn.querySelectorAll(".opt.avail").forEach(b=>b.onclick=()=>{if(!buyTier(t,+b.dataset.o))log("Pas assez d'or.");refreshAll()});
+  $("bSell").onclick=()=>sellTower(t);
+}
+function refreshSend(){const box=$("sendList");box.innerHTML="";if(!A)return;
+  const types=ENEMIES.map((e,i)=>i).filter(i=>SEND[ENEMIES[i].id]&&ENEMIES[i].unlock<=Math.max(1,G.wave));
+  for(const ty of types){const e=ENEMIES[ty],c=sendCost(P,ty),b=document.createElement("button");const ok=P.gold>=c&&!P.dead&&!A.dead&&G.phase==="countdown";
+    b.className="opt"+(ok?" avail":"");b.disabled=!ok;b.innerHTML=`<b>${e.name}</b><span class="cost">${c} or</span> · +${SEND[e.id].inc} or/vague`;
+    b.onclick=()=>{if(sendTroop(P,A,ty)){startMatch();log(`Tu envoies 1 ${e.name} à l'IA (revenu ${P.income>=CFG.incomeCap?"au plafond":"+"+SEND[e.id].inc+" par vague"}).`)}refreshAll()};box.appendChild(b)}}
+function refreshAll(){buildBar();refreshHud();refreshAugs();refreshPanel();refreshSend()}
+
+// ================= Boucle =================
+let last=performance.now(),hudT=0,_lastGold=-1;
+function frame(now){const real=Math.min(.05,(now-last)/1000);last=now;
+  const paused=menuOpen||!$("ovAug").hidden; if(!paused){const dt=real*G.timeScale;const steps=Math.ceil(dt/0.02)||0;for(let i=0;i<steps;i++)update(dt/steps)}
+  renderBoard(mainCtx,MAINCS,boards[G.view]||P,true);
+  if(A)renderBoard(miniCtx,MINICS,G.view===0?A:P,false);
+  hudT+=real; if(hudT>.15){hudT=0;refreshHud();if(P.gold!==_lastGold){_lastGold=P.gold;buildBar();refreshSend()}} requestAnimationFrame(frame)}
+// Mode application : forcé dans l'APK (window.TD_APP), avec ?app, ou sur téléphone en paysage
+const IS_APP=!!window.TD_APP||/[?&#]app\b/.test(location.href)||matchMedia("(pointer:coarse) and (orientation:landscape) and (max-height:560px)").matches;
+if(IS_APP){document.documentElement.classList.add("app");document.body.classList.add("app")}
+function setTab(k){const s=document.querySelector(".side");s.dataset.cur=k;document.querySelectorAll("#tabs .btn").forEach(b=>b.classList.toggle("on",b.dataset.tab===k));resize()}
+document.querySelectorAll("#tabs .btn").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+resize();newGame();resize();resize();requestAnimationFrame(frame);
+window.addEventListener("load",resize);setTimeout(resize,400);if(document.fonts)document.fonts.ready.then(resize);
+</script>
+
+</body>
+</html>
